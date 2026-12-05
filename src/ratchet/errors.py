@@ -106,3 +106,7 @@ class PolicyViolationError(RatchetError):
 
 class NotFoundError(RatchetError):
     """A run, proposal, trace or spec version does not exist."""
+
+
+class CostCapExceededError(RatchetError):
+    """The configured spending cap for real model calls was reached."""

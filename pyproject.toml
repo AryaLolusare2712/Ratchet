@@ -40,7 +40,7 @@ otel = ["opentelemetry-api>=1.46,<2", "opentelemetry-sdk>=1.46,<2", "opentelemet
 all = ["ratchet-agents[anthropic,openai,gemini,mcp,otel]"]
 
 [project.scripts]
-ratchet = "ratchet.cli.main:app"
+ratchet = "ratchet.cli.main:main"
 
 [project.urls]
 Documentation = "https://github.com/ratchet-agents/ratchet/tree/main/docs"

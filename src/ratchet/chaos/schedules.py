@@ -16,6 +16,9 @@ def builtin_schedules(seed: int = 0) -> dict[str, FaultSchedule]:
     * ``crash-mid-effect``: the process is killed right after the first
       irreversible tool ran but before its result was recorded. The worst case
       for duplicate side effects.
+    * ``crash-every-effect``: like ``crash-mid-effect`` but after *every*
+      irreversible call (each one once), so follow-up effects such as a
+      confirmation email are also hit.
     * ``standard``: a mix of everything: the crash above, a crash before a
       model call, timeouts after a write, rate limits, 5xx errors, truncated
       tool output, model errors and slow calls.
@@ -27,6 +30,11 @@ def builtin_schedules(seed: int = 0) -> dict[str, FaultSchedule]:
             name="crash-mid-effect",
             seed=seed,
             faults=[FaultSpec(id="crash-after-irreversible", kind="crash", effect="irreversible", phase="after_call")],
+        ),
+        "crash-every-effect": FaultSchedule(
+            name="crash-every-effect",
+            seed=seed,
+            faults=[FaultSpec(id="crash-after-each-irreversible", kind="crash", effect="irreversible", phase="after_call", per_step=True)],
         ),
         "standard": FaultSchedule(
             name="standard",

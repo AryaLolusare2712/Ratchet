@@ -62,6 +62,8 @@ class FaultSpec(BaseModel):
         probability: Chance of firing at each matching point (``1.0`` = always).
         phase: For crashes: where in the step to crash.
         delay_s: For ``slow``: how long to sleep.
+        per_step: For crashes: fire once per matching step instead of once per
+            run (e.g. crash after *every* irreversible call, each once).
 
     """
 
@@ -75,6 +77,7 @@ class FaultSpec(BaseModel):
     probability: float = Field(default=1.0, ge=0.0, le=1.0)
     phase: CrashPhase = "after_call"
     delay_s: float = Field(default=0.05, ge=0.0, le=30.0)
+    per_step: bool = False
 
 
 class FaultSchedule(BaseModel):
@@ -184,10 +187,13 @@ class FaultInjector:
         return out
 
     def _already_fired(self, run_id: str, f: FaultSpec, step: int) -> bool:
-        """Crashes fire at most once per run; other faults at most once per step."""
+        """Crashes fire at most once per run (or per step with ``per_step``); other faults at most once per step."""
         run_ids = [r.run_id for r in self.journal.list_runs()] if self.once_per == "journal" else [run_id]
         events = [e for rid in run_ids for e in self.journal.events(rid)]
-        return any(e.kind == "fault" and e.payload.get("fault_id") == f.id and (f.kind == "crash" or e.step == step) for e in events)
+        return any(
+            e.kind == "fault" and e.payload.get("fault_id") == f.id and ((f.kind == "crash" and not f.per_step) or e.step == step)
+            for e in events
+        )
 
     def _record(self, run_id: str, step: int, f: FaultSpec) -> None:
         self.journal.append(run_id, step, "fault", {"fault_id": f.id, "kind": f.kind, "phase": f.phase, "tool": f.tool})
