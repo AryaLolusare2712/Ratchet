@@ -42,10 +42,6 @@ all = ["ratchet-agents[anthropic,openai,gemini,mcp,otel]"]
 [project.scripts]
 ratchet = "ratchet.cli.main:main"
 
-[project.urls]
-Documentation = "https://github.com/ratchet-agents/ratchet/tree/main/docs"
-Source = "https://github.com/ratchet-agents/ratchet"
-
 [dependency-groups]
 dev = [
   "pytest>=9.2",

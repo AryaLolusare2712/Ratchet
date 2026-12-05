@@ -1,0 +1,14 @@
+.git
+.venv
+.ratchet
+.env
+.env.*
+!.env.example
+**/__pycache__
+.pytest_cache
+.ruff_cache
+htmlcov
+site
+dist
+build
+benchmarks/results

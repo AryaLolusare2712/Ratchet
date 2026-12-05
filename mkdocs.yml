@@ -1,0 +1,75 @@
+site_name: Ratchet
+site_description: A crash-safe runtime for tool-using AI agents that improves its own harness from failures, safely.
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - pymdownx.details
+  - pymdownx.superfences
+  - tables
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_source: false
+            show_root_heading: true
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Concepts:
+      - Journal and effects: concepts/journal-and-effects.md
+      - Tools and effect classes: concepts/tools-and-effects.md
+      - Harness spec: concepts/harness-spec.md
+      - Policy and linter: concepts/policy.md
+      - Evals: concepts/evals.md
+      - Replay sandbox: concepts/replay.md
+      - Improvement loop: concepts/improvement-loop.md
+      - Chaos testing: concepts/chaos.md
+  - Guides:
+      - Wrap an existing agent: guides/wrap-existing-agent.md
+      - Real models: guides/real-models.md
+      - Task suites: guides/task-suite.md
+      - New domain: guides/new-domain.md
+      - Observability: guides/observability.md
+      - Storage backends: guides/storage-backend.md
+  - Reference:
+      - CLI: cli.md
+      - Python API: api.md
+      - Configuration: configuration.md
+  - Benchmarks: benchmarks.md
+  - Known limitations: known-limitations.md
+  - Research notes: research-notes.md
+  - Related work: related-work-research.md
+  - Architecture decisions:
+      - adr/index.md
+      - adr/0001-declarative-harness-spec.md
+      - adr/0002-event-sourced-journal.md
+      - adr/0003-sqlite-journal.md
+      - adr/0004-effect-classes-and-escalation.md
+      - adr/0005-replay-sandbox.md
+      - adr/0006-accept-rule.md
+      - adr/0007-synchronous-runtime.md
+      - adr/0008-scripted-offline-model.md

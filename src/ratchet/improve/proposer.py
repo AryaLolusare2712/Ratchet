@@ -31,6 +31,7 @@ from pydantic import ValidationError
 
 from ratchet.improve.cluster import FailureCluster
 from ratchet.models.base import Message, ModelProvider, ModelRequest
+from ratchet.observe.redact import NULL_REDACTOR, Redactor
 from ratchet.spec.changes import SPEC_CHANGES, AddRule, SetPolicy, SpecChange
 from ratchet.spec.model import HarnessSpec, Rule
 from ratchet.tools.base import EffectClass
@@ -148,9 +149,11 @@ Reply with JSON only:
 class LLMProposer:
     """Asks a real model for candidates. Invalid candidates are dropped with a note."""
 
-    def __init__(self, model: ModelProvider, max_examples: int = 4) -> None:
+    def __init__(self, model: ModelProvider, max_examples: int = 4, redactor: Redactor = NULL_REDACTOR) -> None:
         self.model = model
         self.max_examples = max_examples
+        self.redactor = redactor
+        """Applied to the whole prompt, so no secret reaches the proposer model even if a trace held one."""
         self.dropped: list[str] = []
 
     def build_prompt(self, cluster: FailureCluster, spec: HarnessSpec) -> str:
@@ -165,7 +168,7 @@ class LLMProposer:
             "</untrusted_trace>"
             for f in cluster.failures[: self.max_examples]
         )
-        return (
+        return self.redactor.text(
             f"Failure cluster: {cluster.name}\n{cluster.description}\n\n{traces}\n\n<untrusted_spec>\n{spec.to_yaml()}\n</untrusted_spec>"
         )
 

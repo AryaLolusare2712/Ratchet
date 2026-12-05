@@ -167,6 +167,20 @@ def test_llm_proposer_prompt_isolates_untrusted_trace_content() -> None:
     assert [f.code for f in lint_change(spec, apply_changes(spec, cands[0].changes)).findings] == ["safety_rule_removed"]
 
 
+def test_llm_proposer_prompt_is_redacted() -> None:
+    from ratchet.observe.redact import REDACTED, Redactor
+
+    secret = "sk-ant-api03-" + "Q" * 40
+    configured = "my-own-configured-secret-value"
+    cl = cluster_of(failure("a", ["c"], input=f"key {secret}", errors=[f"auth failed for {configured}"]))
+    model = LabelModel('{"candidates": []}')
+    LLMProposer(model, redactor=Redactor([configured])).propose(cl, HarnessSpec(name="s", instructions="x"))  # type: ignore[arg-type]
+    text = model.requests[0].messages[0].text
+    assert secret not in text
+    assert configured not in text
+    assert REDACTED in text
+
+
 # ----------------------------------------------------------------------------- end to end on ITDesk
 
 

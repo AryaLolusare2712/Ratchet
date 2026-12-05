@@ -198,7 +198,7 @@ def approve_proposal(
     if p.status == AUTO_REJECTED and not override_linter:
         raise RatchetError(
             f"Proposal {proposal_id} failed automatic checks: {'; '.join(p.evidence.get('verdict', {}).get('reasons', []))}",
-            hint="Only approve it with --force and a written --reason if you have independent evidence.",
+            hint="Only approve it with --override-linter and a written --reason if you have independent evidence.",
         )
     current = specs.current(p.spec_name)
     new = apply_changes(current, p.changes)
@@ -206,7 +206,7 @@ def approve_proposal(
     if not lint.ok:
         raise PolicyViolationError(
             "This change weakens safety: " + "; ".join(f.message for f in lint.findings),
-            hint="A human can override with --force --reason '...'; the override is recorded.",
+            hint="A human can override with --override-linter --reason '...'; the override is recorded.",
         )
     rebased = "" if current.version == p.base_version else f" (rebased from v{p.base_version} onto v{current.version})"
     note = f"proposal {p.proposal_id}: {p.title}; approved by {by}{rebased}"

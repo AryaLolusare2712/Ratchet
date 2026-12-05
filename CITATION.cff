@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use Ratchet in your work, please cite it as below."
+title: "Ratchet: a crash-safe runtime for tool-using AI agents that improves its own harness from failures, safely"
+type: software
+authors:
+  - name: "Ratchet contributors"
+version: 0.1.0
+date-released: 2026-12-05
+license: Apache-2.0
+keywords:
+  - agents
+  - large language models
+  - durable execution
+  - idempotency
+  - evaluation
+  - harness engineering

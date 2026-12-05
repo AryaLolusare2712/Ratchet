@@ -632,7 +632,7 @@ def improve(
             raise ConfigError(
                 "The llm proposer needs a real model.", hint="Pass --provider anthropic (or openai, gemini) and set its API key."
             )
-        prop = LLMProposer(m)
+        prop = LLMProposer(m, redactor=ws.redactor)
     else:
         raise ConfigError(f"Unknown proposer '{proposer}'.", hint="Use offline or llm.")
     runner = ws.eval_runner(d, m)

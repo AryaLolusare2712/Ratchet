@@ -106,7 +106,9 @@ def run_domain(domain_ref: str, args: argparse.Namespace, home: Path) -> dict[st
             model: Any = ScriptedModel(script)
         else:
             model = BudgetedModel(ws.model(domain), args.max_cost)
-        proposer: Proposer = OfflineProposer(tool_effects(domain)) if args.proposer == "offline" else LLMProposer(model)
+        proposer: Proposer = (
+            OfflineProposer(tool_effects(domain)) if args.proposer == "offline" else LLMProposer(model, redactor=ws.redactor)
+        )
         spec = ws.spec_for(domain)
         runner = ws.eval_runner(domain, model)
         runner.run(spec, repeats=1, record=True)
