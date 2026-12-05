@@ -197,9 +197,21 @@ class Agent:
         return self._execute(run_id, resumed=False)
 
     def start(self, task: str, *, metadata: dict[str, Any] | None = None, run_id: str | None = None) -> str:
-        """Create a run in the journal without executing it. Returns the run ID."""
+        """Create a run in the journal without executing it. Returns the run ID.
+
+        The task text and metadata are redacted before they are stored. The model
+        reads the task back from the journal, so it sees the same redacted text
+        on the first run and on every resume.
+        """
         run_id = run_id or new_id("run")
-        self.journal.create_run(run_id, {"text": task}, metadata or {}, self.spec.name, self.spec.version, self.spec.content_hash())
+        self.journal.create_run(
+            run_id,
+            {"text": self.redactor.text(task)},
+            self.redactor.data(metadata or {}),
+            self.spec.name,
+            self.spec.version,
+            self.spec.content_hash(),
+        )
         return run_id
 
     def resume(self, run_id: str) -> RunResult:

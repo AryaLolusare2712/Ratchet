@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ratchet._util import canonical_json, now_iso
-from ratchet.errors import NotFoundError
+from ratchet.errors import NotFoundError, RatchetError
 from ratchet.storage import Database, register_schema
 from ratchet.tools.base import EffectClass, EffectStatus
 
@@ -362,6 +362,11 @@ class SQLiteJournal:
         effect = self.get_effect(key)
         if effect is None:
             raise NotFoundError(f"No effect with key '{key}'.", hint="List effects with `ratchet effects list`.")
+        if effect.status not in (EffectStatus.UNKNOWN, EffectStatus.PENDING):
+            raise RatchetError(
+                f"Effect '{key}' is already {effect.status.value}; only unknown or pending effects can be resolved.",
+                hint="A recorded decision is never overwritten. Inspect it with `ratchet effects list`.",
+            )
         status = EffectStatus.CONFIRMED if happened else EffectStatus.FAILED
         note = f"resolved: {'happened' if happened else 'did not happen'} (by {decided_by})"
         with self.db.transaction() as c:

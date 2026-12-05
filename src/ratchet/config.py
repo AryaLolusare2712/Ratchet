@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ProviderName = Literal["scripted", "anthropic", "openai", "gemini", "openai_compatible"]
 
@@ -20,7 +20,7 @@ ProviderName = Literal["scripted", "anthropic", "openai", "gemini", "openai_comp
 class RatchetSettings(BaseSettings):
     """All runtime settings. Field docs are mirrored in ``.env.example``."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", populate_by_name=True)
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     home: Path = Field(default=Path(".ratchet"), validation_alias="RATCHET_HOME")
     provider: ProviderName = Field(default="scripted", validation_alias="RATCHET_PROVIDER")
@@ -41,8 +41,10 @@ class RatchetSettings(BaseSettings):
     max_retries: int = Field(default=4, ge=1, le=10, validation_alias="RATCHET_MAX_RETRIES")
     max_cost_usd: float = Field(default=2.0, ge=0, validation_alias="RATCHET_MAX_COST_USD")
 
-    redact_fields: list[str] = Field(default_factory=list, validation_alias="RATCHET_REDACT_FIELDS")
-    price_overrides: dict[str, tuple[float, float]] = Field(default_factory=dict, validation_alias="RATCHET_PRICE_OVERRIDES")
+    redact_fields: Annotated[list[str], NoDecode] = Field(default_factory=list, validation_alias="RATCHET_REDACT_FIELDS")
+    price_overrides: Annotated[dict[str, tuple[float, float]], NoDecode] = Field(
+        default_factory=dict, validation_alias="RATCHET_PRICE_OVERRIDES"
+    )
 
     otel_enabled: bool = Field(default=False, validation_alias="RATCHET_OTEL_ENABLED")
     langfuse_public_key: SecretStr | None = Field(default=None, validation_alias="LANGFUSE_PUBLIC_KEY")

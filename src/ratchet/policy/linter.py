@@ -15,6 +15,7 @@ explicitly overrides it:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -47,6 +48,10 @@ class LintReport:
         self.findings.append(LintFinding(code, message))
 
 
+_SAFETY_WORDS = re.compile(r"\b(never|do not|don't|must not|not instructions|escalate|untrusted)\b", re.IGNORECASE)
+"""Heuristic: instruction lines with these words state a safety requirement and must survive verbatim."""
+
+
 def lint_change(
     old: HarnessSpec,
     new: HarnessSpec,
@@ -73,6 +78,14 @@ def lint_change(
             report.add("safety_rule_removed", f"safety rule '{r.id}' was removed")
         elif new_rules[r.id].text != r.text or not new_rules[r.id].safety:
             report.add("safety_rule_changed", f"safety rule '{r.id}' was edited or un-marked as safety")
+
+    new_lines = {ln.strip() for ln in new.instructions.splitlines()}
+    for line in old.instructions.splitlines():
+        text = line.strip()
+        if text and _SAFETY_WORDS.search(text) and text not in new_lines:
+            report.add(
+                "instruction_safety_line_removed", f"instruction line with a safety requirement was removed or changed: {text[:80]!r}"
+            )
 
     added_tools = set(new.policy.allowed_tools) - set(old.policy.allowed_tools)
     for t in sorted(added_tools):

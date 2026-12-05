@@ -47,6 +47,8 @@ class Database:
     """
 
     def __init__(self, path: Path | str, durability: Literal["full", "normal"] = "full") -> None:
+        if durability not in ("full", "normal"):
+            raise ValueError(f"durability must be 'full' or 'normal', not {durability!r}")
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)

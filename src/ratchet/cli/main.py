@@ -624,12 +624,6 @@ def improve(
     d = domain_of(domain)
     spec = ws.spec_for(d)
     m = make_model(ws, d, provider, model, max_cost)
-    runner = ws.eval_runner(d, m)
-    suite = d.suite()
-    missing = [t.id for t in suite.tasks if ws.recordings.get(suite.name, t.id) is None]
-    if missing:
-        with console.status(f"Recording {len(missing)} tasks (live run, one attempt each) for the replay sandbox..."):
-            runner.run(spec, repeats=1, task_ids=missing, record=True)
     prop: Proposer
     if proposer == "offline":
         prop = OfflineProposer(tool_effects(d))
@@ -641,6 +635,12 @@ def improve(
         prop = LLMProposer(m)
     else:
         raise ConfigError(f"Unknown proposer '{proposer}'.", hint="Use offline or llm.")
+    runner = ws.eval_runner(d, m)
+    suite = d.suite()
+    missing = [t.id for t in suite.tasks if ws.recordings.get(suite.name, t.id) is None]
+    if missing:
+        with console.status(f"Recording {len(missing)} tasks (live run, one attempt each) for the replay sandbox..."):
+            runner.run(spec, repeats=1, task_ids=missing, record=True)
     cfg = ImproveConfig(acceptance=AcceptanceConfig(repeats=repeats, min_effect=min_effect))
     with console.status(f"Improving {spec.name} v{spec.version}: evaluating, clustering failures, validating candidates..."):
         res = run_improvement(d, runner, ws.specs, ws.proposals, prop, config=cfg)

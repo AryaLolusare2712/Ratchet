@@ -156,9 +156,9 @@ class ScriptView:
                     return None, f"unparseable result: {r.content[:80]}"
         return None, None
 
-    def call(self, name: str, **arguments: Any) -> ModelResponse:
-        """Respond with a single tool call."""
-        return ModelResponse(tool_calls=[ToolCall(id=f"call_{len(self.calls) + 1}", name=name, arguments=arguments)])
+    def call(self, tool: str, /, **arguments: Any) -> ModelResponse:
+        """Respond with a single call to ``tool`` (arguments as keywords, any names allowed)."""
+        return ModelResponse(tool_calls=[ToolCall(id=f"call_{len(self.calls) + 1}", name=tool, arguments=arguments)])
 
     @staticmethod
     def say(text: str) -> ModelResponse:
