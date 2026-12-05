@@ -16,13 +16,16 @@ The default is `irreversible`: if you do not say, Ratchet assumes the worst.
 from pydantic import BaseModel
 from ratchet import EffectClass, StatusCheckResult, ToolContext, tool
 
+
 class RefundArgs(BaseModel):
     order_id: str
     amount: float
 
+
 def refund_status(key: str, ctx: ToolContext) -> StatusCheckResult:
     found = payments.find_by_idempotency_key(key)
     return StatusCheckResult(found=found is not None, result=found)
+
 
 @tool(effect=EffectClass.IRREVERSIBLE, args_model=RefundArgs, status_check=refund_status)
 def issue_refund(order_id: str, amount: float, ctx: ToolContext) -> dict:
@@ -45,8 +48,9 @@ Arguments are validated before the call; invalid calls are returned to the model
 from mcp import StdioServerParameters
 from ratchet.tools.mcp import MCPToolset
 
-with MCPToolset(StdioServerParameters(command="python", args=["server.py"]),
-                effects={"get_weather": "read", "send_alert": "irreversible"}) as mcp:
+with MCPToolset(
+    StdioServerParameters(command="python", args=["server.py"]), effects={"get_weather": "read", "send_alert": "irreversible"}
+) as mcp:
     agent = Agent(spec=spec, model=model, tools=mcp.tools(), journal=journal)
 ```
 

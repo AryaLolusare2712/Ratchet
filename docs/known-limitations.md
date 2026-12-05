@@ -37,7 +37,7 @@ Honest list of what Ratchet does not do, does not do well, or has not been verif
 
 ## Engineering
 
-* **Coverage of `ratchet.chaos.worker` is not measured.** It runs in subprocesses started by chaos tests, outside the coverage tracer. It is exercised by the slow chaos tests and the benchmark, but does not count toward the 90% gate.
+* **Coverage of `ratchet.chaos.worker` is only partly measured (48% in the gate run).** Most of it runs in subprocesses started by chaos tests, outside the coverage tracer. It is exercised by the slow chaos tests and the chaos benchmark, but those executions are not counted.
 * **The Dockerfile has not been built or run.** The Docker engine was not running on the build machine. The image build is untested.
 * **The CI workflow has not run.** The repository has no remote, so `.github/workflows/ci.yml` has never executed on GitHub. Its steps mirror commands that were run locally (ruff, pyright, pytest with coverage, mkdocs build, fresh-install script).
 * **Synchronous runtime.** Parallel tool calls within one model step run sequentially ([ADR 0007](adr/0007-synchronous-runtime.md)).

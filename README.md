@@ -57,15 +57,15 @@ Every real-model command is capped by `--max-cost` (default `RATCHET_MAX_COST_US
 ```python
 from ratchet import Agent, EffectClass, HarnessSpec, PolicySpec, SQLiteJournal, ToolContext, create_provider, load_settings, tool
 
+
 @tool(effect=EffectClass.IRREVERSIBLE, status_check=invoice_status)
 def send_invoice(customer_id: str, amount: float, ctx: ToolContext) -> dict:
     """Send an invoice."""
     return billing.send(customer_id, amount, idempotency_key=ctx.idempotency_key)
 
-spec = HarnessSpec(name="billing", instructions="You send invoices.",
-                   policy=PolicySpec(allowed_tools=["send_invoice"]))
-agent = Agent(spec=spec, model=create_provider(load_settings()), tools=[send_invoice],
-              journal=SQLiteJournal(".ratchet/ratchet.db"))
+
+spec = HarnessSpec(name="billing", instructions="You send invoices.", policy=PolicySpec(allowed_tools=["send_invoice"]))
+agent = Agent(spec=spec, model=create_provider(load_settings()), tools=[send_invoice], journal=SQLiteJournal(".ratchet/ratchet.db"))
 result = agent.run("Invoice customer C042 for their open balance.")
 # after a crash, from any process:
 agent.resume(result.run_id)

@@ -6,20 +6,35 @@ A domain bundles what Ratchet needs to evaluate, stress and improve an agent for
 
 ```python
 class Environment(Protocol):
-    def snapshot(self) -> dict[str, Any]: ...        # state graders look at (plain JSON-like data)
-    def effect_log(self) -> list[dict[str, Any]]: ... # every external side effect actually executed,
-                                                     # each with "tool" and "logical_key"
+    # State that graders look at (plain JSON-like data).
+    def snapshot(self) -> dict[str, Any]: ...
+
+    # Every external side effect actually executed, each with "tool" and "logical_key".
+    def effect_log(self) -> list[dict[str, Any]]: ...
+
     def close(self) -> None: ...
+
 
 class Domain(Protocol):
     name: str
+
     def create_environment(self, task: Task, path: Path | None = None) -> Environment: ...
-    def open_environment(self, path: Path) -> Environment: ...       # re-open after a crash
-    def tools(self) -> list[Tool]: ...                              # handlers act on ctx.env
-    def simulator(self) -> dict[str, SimulatorHandler]: ...         # replay stand-ins, or {}
+
+    # Re-open an environment after a crash.
+    def open_environment(self, path: Path) -> Environment: ...
+
+    # Real tools; handlers act on ctx.env.
+    def tools(self) -> list[Tool]: ...
+
+    # Replay stand-ins, or {}.
+    def simulator(self) -> dict[str, SimulatorHandler]: ...
+
     def default_spec(self) -> HarnessSpec: ...
+
     def suite(self) -> TaskSuite: ...
-    def scripted_policy(self) -> Script | None: ...                 # offline script, or None
+
+    # Deterministic offline script, or None.
+    def scripted_policy(self) -> Script | None: ...
 ```
 
 ## Steps
