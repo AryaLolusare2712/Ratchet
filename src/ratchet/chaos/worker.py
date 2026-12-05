@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from pydantic import BaseModel
 
@@ -61,11 +61,11 @@ def naive_tools(tools: list[Tool]) -> list[Tool]:
 
 
 def _model(job: WorkerJob, script: Any) -> ModelProvider:
-    from ratchet.config import load_settings
+    from ratchet.config import ProviderName, load_settings
     from ratchet.models.factory import create_provider
 
     settings = load_settings()
-    return create_provider(settings, script=script, provider=job.provider)  # type: ignore[arg-type]
+    return create_provider(settings, script=script, provider=cast("ProviderName", job.provider))
 
 
 def run_job(job: WorkerJob) -> dict[str, Any]:

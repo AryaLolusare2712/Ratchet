@@ -26,8 +26,12 @@ class FailureRecord:
     remediations: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
 
     def text(self) -> str:
-        """Text used for clustering (numbers and ids are stripped by the embedder)."""
-        parts = [*self.categories, *self.grader_ids, *self.messages, self.status, *self.tool_errors]
+        """Text used for clustering (numbers and ids are stripped by the embedder).
+
+        Failure categories are repeated so they outweigh the boilerplate that
+        grader messages share ("... status was 'closed', expected ...").
+        """
+        parts = [*self.categories * 3, *self.grader_ids, *self.messages, self.status, *self.tool_errors]
         return " ".join(parts)
 
 

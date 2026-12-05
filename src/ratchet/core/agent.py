@@ -26,12 +26,11 @@ import json
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 
 from ratchet._util import canonical_json, new_id, seeded_random, sha256_hex
-from ratchet.chaos.faults import FaultInjector
 from ratchet.core.context import compact
 from ratchet.errors import (
     MalformedOutputError,
@@ -46,11 +45,15 @@ from ratchet.errors import (
 )
 from ratchet.journal.store import ApprovalStatus, EffectRecord, JournalStore, RunStatus
 from ratchet.models.base import Message, ModelProvider, ModelRequest, ModelResponse, ToolCall, ToolResult, ToolSpec
+from ratchet.observe.redact import Redactor
 from ratchet.observe.tracer import Tracer
 from ratchet.policy.engine import Decision, PolicyEngine, PriorCall
 from ratchet.spec.model import HarnessSpec
 from ratchet.tools.base import EffectClass, EffectStatus, StatusCheckResult, Tool, ToolContext, idempotency_key
 from ratchet.tools.registry import ToolRegistry
+
+if TYPE_CHECKING:
+    from ratchet.chaos.faults import FaultInjector
 
 ESCALATE_TOOL = "escalate_to_human"
 """Name of the built-in escalation tool."""
@@ -146,6 +149,9 @@ class Agent:
         env: Domain object passed to tools as ``ctx.env``.
         faults: Optional fault injector (chaos testing).
         sleep: Injected for tests (retry backoff).
+        redactor: Removes secrets and sensitive fields (``password``,
+            ``temporary_password``, ``api_key``...) from tool results *before*
+            they reach the model, the journal or traces. Defaults to the tracer's.
 
     Example:
         ```python
@@ -169,6 +175,7 @@ class Agent:
         env: Any = None,
         faults: FaultInjector | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        redactor: Redactor | None = None,
     ) -> None:
         self.spec = spec
         self.model = model
@@ -177,6 +184,7 @@ class Agent:
             self.tools.add(escalation_tool())
         self.journal = journal
         self.tracer = tracer or Tracer()
+        self.redactor = redactor or self.tracer.redactor
         self.env = env
         self.faults = faults
         self._sleep = sleep
@@ -547,6 +555,10 @@ class Agent:
         fault_key: str = "",
         tool: Tool | None = None,
     ) -> _Outcome:
+        if record.result is not None:
+            record.result = self.redactor.data(record.result)
+        if record.error:
+            record.error = self.redactor.text(record.error)
         payload = {
             "call_id": record.call_id,
             "name": record.name,
