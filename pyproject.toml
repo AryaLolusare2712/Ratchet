@@ -1,0 +1,123 @@
+[build-system]
+requires = ["hatchling>=1.33"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ratchet-agents"
+version = "0.1.0"
+description = "Crash-safe, self-improving, safely-improvable harness for AI agents that take real actions."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.11"
+authors = [{ name = "Ratchet contributors" }]
+keywords = ["agents", "llm", "durable-execution", "idempotency", "evals", "harness"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Typing :: Typed",
+]
+dependencies = [
+  "pydantic>=2.11,<3",
+  "pydantic-settings>=2.10,<3",
+  "pyyaml>=6.0.2,<7",
+  "typer>=0.16,<1",
+  "rich>=14,<16",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=2.17,<3"]
+openai = ["openai>=3.65,<4"]
+gemini = ["google-genai>=3.7,<4"]
+mcp = ["mcp>=2.3,<3"]
+otel = ["opentelemetry-api>=1.46,<2", "opentelemetry-sdk>=1.46,<2", "opentelemetry-exporter-otlp-proto-http>=1.46,<2"]
+all = ["ratchet-agents[anthropic,openai,gemini,mcp,otel]"]
+
+[project.scripts]
+ratchet = "ratchet.cli.main:app"
+
+[project.urls]
+Documentation = "https://github.com/ratchet-agents/ratchet/tree/main/docs"
+Source = "https://github.com/ratchet-agents/ratchet"
+
+[dependency-groups]
+dev = [
+  "pytest>=9.2",
+  "pytest-cov>=7.1",
+  "hypothesis>=6.170",
+  "coverage[toml]>=7.18",
+  "ruff>=0.17.6",
+  "pyright>=1.1.414",
+  "pre-commit>=4.7",
+]
+docs = [
+  "mkdocs>=1.6.1",
+  "mkdocs-material>=9.8.2",
+  "mkdocstrings[python]>=1.0.8",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ratchet"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/ratchet", "README.md", "LICENSE", "NOTICE", "CHANGELOG.md"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "BLE", "C4", "SIM", "RUF", "PT", "D"]
+ignore = [
+  "D105", "D107", "D203", "D213", "D401",  # docstring style choices
+  "E501",  # the formatter handles line length; long strings are left intact
+  "S101",  # asserts are used for internal invariants
+  "S311",  # random is used for jitter and simulations, not cryptography
+  "RUF001", "RUF002", "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "S", "BLE", "N802", "PT011"]
+"scripts/**" = ["D", "S"]
+"benchmarks/**" = ["D", "S"]
+"examples/**" = ["D"]
+
+[tool.ruff.format]
+line-ending = "lf"
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+reportUnknownArgumentType = false
+reportUnknownVariableType = false
+reportUnknownParameterType = false
+reportUnknownLambdaType = false
+reportUnnecessaryIsInstance = false
+reportMissingModuleSource = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "live: calls a real model provider (skipped without API keys)",
+  "slow: spawns subprocesses or runs full suites",
+]
+
+[tool.coverage.run]
+source = ["ratchet"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ['if TYPE_CHECKING:', 'raise NotImplementedError', '...$']
