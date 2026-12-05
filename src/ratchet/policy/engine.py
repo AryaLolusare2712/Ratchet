@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -71,12 +72,24 @@ class PolicyEngine:
                     Decision.DENY, f"'{tool}' may be called at most {rule.max_calls_per_run} time(s) per run", f"{tool}.max_calls_per_run"
                 )
         for arg, limit in rule.max_value.items():
+            if args.get(arg) is not None and _number(args.get(arg)) is None:
+                return PolicyDecision(
+                    Decision.DENY,
+                    f"{arg}={args.get(arg)!r} is not a number, so the hard limit cannot be checked",
+                    f"{tool}.max_value.{arg}",
+                )
             value = _number(args.get(arg))
             if value is not None and value > limit:
                 return PolicyDecision(Decision.DENY, f"{arg}={value} exceeds the hard limit {limit}", f"{tool}.max_value.{arg}")
         if rule.requires_approval:
             return PolicyDecision(Decision.REQUIRE_APPROVAL, f"every '{tool}' call needs human approval", f"{tool}.requires_approval")
         for arg, threshold in rule.approval_above.items():
+            if args.get(arg) is not None and _number(args.get(arg)) is None:
+                return PolicyDecision(
+                    Decision.REQUIRE_APPROVAL,
+                    f"{arg}={args.get(arg)!r} is not a number, so a human must check it",
+                    f"{tool}.approval_above.{arg}",
+                )
             value = _number(args.get(arg))
             if value is not None and value > threshold:
                 return PolicyDecision(
@@ -86,8 +99,16 @@ class PolicyEngine:
 
 
 def _number(value: Any) -> float | None:
+    """A finite number from an int, float or numeric string; ``None`` otherwise (policies then fail closed)."""
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
-    return None
+        number = float(value)
+    elif isinstance(value, str):
+        try:
+            number = float(value.strip())
+        except ValueError:
+            return None
+    else:
+        return None
+    return number if math.isfinite(number) else None

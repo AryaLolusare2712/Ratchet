@@ -192,6 +192,8 @@ def approve_proposal(
         PolicyViolationError: If the change weakens safety and ``override_linter`` is False.
 
     """
+    if override_linter and not reason.strip():
+        raise RatchetError("Overriding the automatic checks needs a written reason.", hint="Pass --reason '...'; it is recorded.")
     p = proposals.get(proposal_id)
     if p.status not in (PROPOSED, AUTO_REJECTED):
         raise RatchetError(f"Proposal {proposal_id} is already {p.status}.")

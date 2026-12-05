@@ -1,7 +1,7 @@
 # Model comparison
 
 Command: `python benchmarks/model_comparison.py --dry-run`  
-Commit: `2abe9c1`, Ratchet 0.1.0, Python 3.11.15  
+Commit: `a168e09-dirty`, Ratchet 0.1.0, Python 3.11.15  
 Domain itdesk, split held_out (9 tasks), 3 attempts per task, baseline spec, total cost cap $2.00.
 
 > **Dry run: no model was called.** Estimates come from a scripted run of the same tasks (5,682 tokens per attempt) times 3 as a safety margin, priced with Ratchet's price table (see `src/ratchet/models/pricing.py`, checked 2026-12-05). They are planning numbers, not results.

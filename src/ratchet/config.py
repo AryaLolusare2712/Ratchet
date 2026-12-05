@@ -8,6 +8,7 @@ each variable.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -80,7 +81,13 @@ class RatchetSettings(BaseSettings):
             self.langfuse_public_key,
             self.langfuse_secret_key,
         ]
-        return [s.get_secret_value() for s in secrets if s is not None and s.get_secret_value()]
+        values = [s.get_secret_value() for s in secrets if s is not None and s.get_secret_value()]
+        # Values in OTEL_EXPORTER_OTLP_HEADERS ("key=value,key2=value2") are usually credentials.
+        for pair in os.environ.get("OTEL_EXPORTER_OTLP_HEADERS", "").split(","):
+            _, sep, value = pair.partition("=")
+            if sep and value.strip():
+                values.append(value.strip())
+        return values
 
     def resolved_model(self) -> str:
         """The model ID that will be used for the selected provider."""

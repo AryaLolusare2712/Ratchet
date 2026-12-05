@@ -33,6 +33,7 @@ Honest list of what Ratchet does not do, does not do well, or has not been verif
 
 * **ITDesk unknown-effect escalations.** ITDesk's SMS gateway (`notify_user`) has no idempotency support and no status lookup, on purpose. A crash in the middle of that call cannot be verified, so Ratchet escalates to a human instead of re-sending. The chaos benchmark reports these as "handed to a human", not as successes.
 * **Crash points are at Ratchet's hooks.** Injected crashes happen at defined points (before/after a call, after an intent, before a model call). External kills (`--kill-after`) are triggered when the parent process sees the run's journal reach N events (it polls), so the worker dies wherever it happens to be at that moment; which instruction that is varies from run to run and is not controlled.
+* **No run lease.** Two processes resuming the same run are detected only when both try to journal the same tool intent: the second one does not execute and escalates. Model calls and reads before that point can run twice, and a hung-but-alive original process is not detected until it writes. Do not resume a run that may still be running.
 * **Single-machine journal.** The SQLite backend is for one machine. Only the journal is behind a protocol (`JournalStore`); traces, recordings and proposals use SQLite directly.
 
 ## Engineering

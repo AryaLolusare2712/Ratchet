@@ -11,6 +11,8 @@ Before every tool call the `PolicyEngine` decides **allow**, **deny** or **requi
 5. `requires_approval: true`: **require approval** for every call.
 6. `approval_above: {arg: threshold}`: **require approval** above the threshold.
 
+Limits fail closed. Numbers and numeric strings (`"40.5"`) are compared; if a limited argument is present but not a finite number (`"lots"`, `NaN`), `max_value` **denies** the call and `approval_above` **requires approval**. A missing argument is not limited (the tool's argument schema decides whether it is required).
+
 A denied call is returned to the model as an error with the reason; it is never executed. A call that needs approval pauses the run (`awaiting_approval`):
 
 ```bash

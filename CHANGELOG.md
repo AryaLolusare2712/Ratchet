@@ -4,6 +4,15 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## Unreleased
 
+### Fixed
+
+* Resume no longer re-executes an irreversible effect more than once after a human marks it "did not happen" and the re-execution crashes.
+* Concurrent resumes of the same run: only the process that journals a tool intent executes it; the other escalates.
+* Policy limits fail closed on non-numeric arguments.
+* Proposer and cluster-label prompts neutralise angle brackets in untrusted text; the proposer tolerates malformed JSON.
+* Run status, CLI tables and OTLP header values are redacted.
+* Overriding the linter requires a written reason.
+
 ## 0.1.0 - 2026-12-05
 
 First public version (alpha).

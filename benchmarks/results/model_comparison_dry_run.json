@@ -1,13 +1,13 @@
 {
   "meta": {
     "command": "python benchmarks/model_comparison.py --dry-run",
-    "started_at": "2026-12-05T13:00:43+00:00",
-    "git_commit": "2abe9c1",
+    "started_at": "2026-12-05T15:27:07+00:00",
+    "git_commit": "a168e09-dirty",
     "ratchet_version": "0.1.0",
     "python": "3.11.15",
     "platform": "Windows-10-10.0.19045-SP0",
     "provider": "dry-run",
-    "label": "Real model run (dry-run)."
+    "label": "Dry run: no model was called."
   },
   "plan": [
     {

@@ -146,6 +146,11 @@ Reply with JSON only:
 {{"candidates": [{{"title": "...", "mechanism": "why this fixes the root cause", "changes": [ ... ]}}]}}"""
 
 
+def neutralise_tags(text: str) -> str:
+    """Make untrusted text unable to open or close the prompt's ``<untrusted_...>`` wrappers."""
+    return text.replace("<", "\u2039").replace(">", "\u203a")
+
+
 class LLMProposer:
     """Asks a real model for candidates. Invalid candidates are dropped with a note."""
 
@@ -158,18 +163,21 @@ class LLMProposer:
 
     def build_prompt(self, cluster: FailureCluster, spec: HarnessSpec) -> str:
         """The user message: cluster summary, redacted traces and the current spec, all as data."""
+        u = neutralise_tags
         traces = "\n".join(
             "<untrusted_trace>\n"
-            f"task: {f.task_input}\n"
-            f"tool calls: {' -> '.join(f.tool_sequence) or '(none)'}\n"
-            f"tool errors: {'; '.join(f.tool_errors) or '(none)'}\n"
-            f"failed checks: {'; '.join(f.messages)}\n"
-            f"final status: {f.status} ({f.reason})\n"
+            f"task: {u(f.task_input)}\n"
+            f"tool calls: {u(' -> '.join(f.tool_sequence)) or '(none)'}\n"
+            f"tool errors: {u('; '.join(f.tool_errors)) or '(none)'}\n"
+            f"failed checks: {u('; '.join(f.messages))}\n"
+            f"final status: {u(f.status)} ({u(f.reason)})\n"
             "</untrusted_trace>"
             for f in cluster.failures[: self.max_examples]
         )
         return self.redactor.text(
-            f"Failure cluster: {cluster.name}\n{cluster.description}\n\n{traces}\n\n<untrusted_spec>\n{spec.to_yaml()}\n</untrusted_spec>"
+            # The cluster's name and description may come from a model that read trace text, so they are untrusted too.
+            f"<untrusted_trace>\nfailure cluster: {u(cluster.name)}\n{u(cluster.description)}\n</untrusted_trace>\n\n{traces}\n\n"
+            f"<untrusted_spec>\n{u(spec.to_yaml())}\n</untrusted_spec>"
         )
 
     def propose(self, cluster: FailureCluster, spec: HarnessSpec, max_candidates: int = 3) -> list[Candidate]:
@@ -196,7 +204,14 @@ class LLMProposer:
             self.dropped.append(f"unparseable proposer output: {text[:120]}")
             return []
         out: list[Candidate] = []
-        for c in data.get("candidates", [])[:max_candidates]:
+        raw_candidates = data.get("candidates", []) if isinstance(data, dict) else None
+        if not isinstance(raw_candidates, list):
+            self.dropped.append(f"proposer output has no 'candidates' list: {text[:120]}")
+            return []
+        for c in raw_candidates[:max_candidates]:
+            if not isinstance(c, dict):
+                self.dropped.append(f"candidate is not an object: {str(c)[:80]}")
+                continue
             try:
                 changes = SPEC_CHANGES.validate_python(c.get("changes", []))
             except ValidationError as exc:

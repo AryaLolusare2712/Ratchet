@@ -200,8 +200,12 @@ class JournalStore(Protocol):
         """Return all events of a run in order."""
         ...
 
-    def record_tool_intent(self, run_id: str, step: int, payload: dict[str, Any], effect: EffectRecord | None) -> None:
-        """Atomically write a tool intent and (for side effects) a ``pending`` effect."""
+    def record_tool_intent(self, run_id: str, step: int, payload: dict[str, Any], effect: EffectRecord | None) -> bool:
+        """Atomically write a tool intent and (for side effects) a ``pending`` effect.
+
+        Must return ``False`` without writing anything if an intent for this
+        step already exists, and ``True`` otherwise.
+        """
         ...
 
     def record_tool_result(
@@ -271,7 +275,7 @@ class SQLiteJournal:
         """Return a run or raise :class:`NotFoundError`."""
         row = self.db.query_one("SELECT * FROM runs WHERE run_id=?", (run_id,))
         if row is None:
-            raise NotFoundError(f"No run with id '{run_id}'.", hint="List runs with `ratchet traces list`.")
+            raise NotFoundError(f"No run with id '{run_id}'.", hint="List runs with `ratchet runs`.")
         return _run(row)
 
     def list_runs(self, limit: int = 50, status: RunStatus | None = None) -> list[RunRecord]:
@@ -307,14 +311,20 @@ class SQLiteJournal:
         return [_event(r) for r in self.db.query("SELECT * FROM events WHERE run_id=? ORDER BY seq", (run_id,))]
 
     # -- tool intents and the effect ledger -------------------------------------
-    def record_tool_intent(self, run_id: str, step: int, payload: dict[str, Any], effect: EffectRecord | None) -> None:
-        """Atomically write a tool intent and (for side effects) a ``pending`` effect."""
+    def record_tool_intent(self, run_id: str, step: int, payload: dict[str, Any], effect: EffectRecord | None) -> bool:
+        """Atomically write a tool intent and (for side effects) a ``pending`` effect.
+
+        Returns ``False`` if an intent for this step already existed (another
+        process got there first); the caller must then reconcile, not execute.
+        """
         ts = now_iso()
         with self.db.transaction() as c:
-            c.execute(
+            cur = c.execute(
                 "INSERT OR IGNORE INTO events(run_id, step, kind, payload_json, ts) VALUES (?,?,?,?,?)",
                 (run_id, step, "tool_intent", canonical_json(payload), ts),
             )
+            if cur.rowcount == 0:
+                return False
             if effect is not None:
                 c.execute(
                     "INSERT OR IGNORE INTO effects(idempotency_key, run_id, step, tool, effect_class, args_json, status, created_at, updated_at)"
@@ -331,6 +341,7 @@ class SQLiteJournal:
                         ts,
                     ),
                 )
+        return True
 
     def record_tool_result(
         self, run_id: str, step: int, payload: dict[str, Any], effect_key: str | None, status: EffectStatus | None

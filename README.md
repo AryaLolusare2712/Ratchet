@@ -80,7 +80,7 @@ Runnable version: [`examples/wrap_existing_agent.py`](examples/wrap_existing_age
 * **Harness spec.** Instructions, rules, tool descriptions, examples, context, retry, budgets and policy in one YAML file, versioned, diffable and roll-backable. It is the only thing the improvement loop can change. [More](docs/concepts/harness-spec.md)
 * **Replay sandbox.** Candidates are evaluated against recordings, with a simulator fallback and a hard guard that refuses real tool calls. [More](docs/concepts/replay.md)
 * **Improvement loop.** Train-only mining, validation-only decisions with a paired bootstrap test, a growing regression set, held-out for reporting only, a safety linter, and human approval. [More](docs/concepts/improvement-loop.md)
-* **Observability.** OpenTelemetry GenAI span names and attributes stored locally, optional export to Langfuse, Phoenix or any OTLP backend; secrets redacted everywhere. [More](docs/guides/observability.md)
+* **Observability.** OpenTelemetry GenAI span names and attributes stored locally, optional export to Langfuse, Phoenix or any OTLP backend; secrets are redacted in traces, reports, run status, CLI output and model prompts (journaled tool arguments are kept verbatim so resume can reproduce the call; see [known limitations](docs/known-limitations.md)). [More](docs/guides/observability.md)
 
 Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Decisions: [docs/adr](docs/adr/index.md).
 

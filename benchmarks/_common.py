@@ -37,7 +37,7 @@ def metadata(command: list[str], provider: str = "scripted") -> dict[str, Any]:
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "provider": provider,
-        "label": SCRIPTED_LABEL if provider == "scripted" else f"Real model run ({provider}).",
+        "label": {"scripted": SCRIPTED_LABEL, "dry-run": "Dry run: no model was called."}.get(provider, f"Real model run ({provider})."),
     }
 
 

@@ -71,6 +71,8 @@ def escalation_tool() -> Tool:
         handler=lambda args, ctx: {"escalated": True, "reason": args["reason"]},
         effect=EffectClass.IDEMPOTENT_WRITE,
         args_model=_EscalateArgs,
+        # It only returns a marker and touches no external system, so it is safe inside the replay sandbox.
+        sandboxed=True,
     )
 
 
@@ -300,6 +302,7 @@ class Agent:
             except ReplayDivergedError as exc:
                 result.status, result.reason = RunStatus.DIVERGED, f"diverged: {exc}"
             result.steps = step
+            result.reason, result.final_text = self.redactor.text(result.reason), self.redactor.text(result.final_text)
             self.journal.set_status(run_id, result.status, result.reason, result.final_text)
             self.journal.append(run_id, -1, "run_finished", {"status": result.status.value, "reason": result.reason})
             run_span.set_many(
@@ -445,8 +448,18 @@ class Agent:
             effect = None
             if key is not None:
                 effect = EffectRecord(key, run_id, step, tool.name, tool.effect, args, EffectStatus.PENDING, None, "")
-            self.journal.record_tool_intent(run_id, step, {"call_id": call.id, "tool": tool.name, "args": args, "key": key}, effect)
+            inserted = self.journal.record_tool_intent(
+                run_id, step, {"call_id": call.id, "tool": tool.name, "args": args, "key": key}, effect
+            )
             self._fault(run_id, step, tool.name, "after_intent", fault_key)
+            if not inserted:
+                # Another process wrote this intent between our check and our write (a concurrent resume).
+                # Treat the step as interrupted: reconcile instead of executing a second time.
+                reconciled = self._reconcile(run_id, step, tool, ctx, record)
+                if reconciled == "escalate":
+                    return _Outcome(terminal=(RunStatus.ESCALATED, f"unknown_effect: {tool.name} {key}")), record
+                if reconciled == "confirmed":
+                    return self._finish_tool(run_id, step, call, record, key, status, history, fault_key, tool), record
 
         outcome = self._execute_with_retries(run_id, step, tool, args, ctx, record, fault_key)
         if outcome == "escalate":
@@ -477,7 +490,11 @@ class Agent:
             record.reconciled = True
             return "confirmed"
         if existing is not None and existing.status is EffectStatus.FAILED and existing.error.startswith("resolved:"):
-            # A human confirmed the effect did NOT happen, so running it is safe.
+            # A human confirmed the effect did NOT happen, so running it is safe. Mark it pending again first:
+            # if this re-run is interrupted too, the next resume must check or escalate, never re-run blindly.
+            self.journal.set_effect_status(
+                ctx.idempotency_key, EffectStatus.PENDING, f"re-executing after human resolution ({existing.error})"
+            )
             return "execute"
         self.journal.set_effect_status(ctx.idempotency_key, EffectStatus.UNKNOWN, "interrupted before result was recorded")
         return self._check_status(tool, ctx, record)

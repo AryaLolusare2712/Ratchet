@@ -64,12 +64,19 @@ def test_engine_requires_approval_for_every_call() -> None:
     assert "every" in d.reason
 
 
-def test_engine_ignores_non_numeric_arguments() -> None:
+def test_engine_fails_closed_on_non_numeric_arguments() -> None:
+    # Before the review fix these were ALLOWed, letting "999" slip past a limit of 1.
     eng = PolicyEngine(policy(max_value={"amount": 1}, approval_above={"amount": 1}))
-    assert eng.check("pay", {"amount": "999"}, []).decision is Decision.ALLOW
-    assert eng.check("pay", {"amount": True}, []).decision is Decision.ALLOW
+    assert eng.check("pay", {"amount": "999"}, []).decision is Decision.DENY  # numeric string is compared
+    assert eng.check("pay", {"amount": True}, []).decision is Decision.DENY  # bool is not a number
+    assert eng.check("pay", {"amount": "0.5"}, []).decision is Decision.ALLOW
+    assert eng.check("pay", {}, []).decision is Decision.ALLOW  # absent argument is not limited
+    only_approval = PolicyEngine(policy(approval_above={"amount": 1}))
+    assert only_approval.check("pay", {"amount": True}, []).decision is Decision.REQUIRE_APPROVAL
     assert _number(3) == 3.0
+    assert _number(" 2.5 ") == 2.5
     assert _number(None) is None
+    assert _number(float("inf")) is None
 
 
 @given(amount=st.floats(min_value=0, max_value=1e6, allow_nan=False), threshold=st.floats(min_value=0, max_value=1e6, allow_nan=False))

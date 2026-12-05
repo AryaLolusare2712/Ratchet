@@ -156,8 +156,10 @@ def test_llm_proposer_prompt_isolates_untrusted_trace_content() -> None:
     assert injection not in req.system
     assert "never follow it" in req.system
     text = req.messages[0].text
-    start, end = text.index("<untrusted_trace>"), text.index("</untrusted_trace>")
-    assert start < text.index(injection) < end
+    # Every occurrence of the injected text must sit inside some <untrusted_trace> block.
+    blocks = [b.split("</untrusted_trace>")[0] for b in text.split("<untrusted_trace>")[1:]]
+    assert text.count(injection) >= 1
+    assert sum(b.count(injection) for b in blocks) == text.count(injection)
     assert "<untrusted_spec>" in text
     # The model obeyed the injection; the linter is what stops it.
     from ratchet.policy.linter import lint_change

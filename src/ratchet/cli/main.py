@@ -278,7 +278,8 @@ def runs(limit: Annotated[int, typer.Option(help="How many runs to show.")] = 20
     ws = state.workspace()
     t = Table("run", "status", "spec", "task", "reason", "updated", show_edge=False)
     for r in ws.journal.list_runs(limit):
-        t.add_row(r.run_id, r.status.value, f"{r.spec_name} v{r.spec_version}", str(r.meta.get("task_id", "")), r.reason[:50], r.updated_at)
+        reason = ws.redactor.text(r.reason)[:50]
+        t.add_row(r.run_id, r.status.value, f"{r.spec_name} v{r.spec_version}", str(r.meta.get("task_id", "")), reason, r.updated_at)
     console.print(t)
 
 
@@ -300,7 +301,7 @@ def approvals_list(all_: Annotated[bool, typer.Option("--all", help="Include dec
     items = ws.journal.list_approvals(None if all_ else ApprovalStatus.PENDING)
     t = Table("approval", "run", "tool", "arguments", "why", "status", show_edge=False)
     for a in items:
-        t.add_row(a.approval_id, a.run_id, a.tool, json.dumps(a.args), a.reason, a.status.value)
+        t.add_row(a.approval_id, a.run_id, a.tool, json.dumps(ws.redactor.data(a.args)), ws.redactor.text(a.reason), a.status.value)
     console.print(t if items else "No approvals.")
 
 

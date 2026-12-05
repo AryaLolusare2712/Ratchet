@@ -139,9 +139,15 @@ def _describe(members: list[FailureRecord], cats: list[str]) -> str:
     return f"{len(members)} failed attempts on {tasks} tasks; failing checks: {', '.join(cats)}. Typical: {common}"
 
 
+def _safe(text: str) -> str:
+    """Stop untrusted text from opening or closing the ``<untrusted_failure>`` wrapper."""
+    return text.replace("<", "\u2039").replace(">", "\u203a")
+
+
 def _llm_label(cluster: FailureCluster, model: ModelProvider) -> None:
     examples = "\n".join(
-        f"<untrusted_failure>\ntask: {f.task_input}\ntools: {' -> '.join(f.tool_sequence)}\nfailed: {'; '.join(f.messages)}\n</untrusted_failure>"
+        f"<untrusted_failure>\ntask: {_safe(f.task_input)}\ntools: {_safe(' -> '.join(f.tool_sequence))}\n"
+        f"failed: {_safe('; '.join(f.messages))}\n</untrusted_failure>"
         for f in cluster.failures[:4]
     )
     system = (
