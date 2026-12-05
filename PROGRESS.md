@@ -11,7 +11,7 @@ Status of each milestone in [PLAN.md](PLAN.md). Dates are 2026-12-05 unless note
 | 5 | MCP + reports | done | 98bc600 |
 | 6 | CLI + API | done | 7c674b5 |
 | 7 | Tests | done | df6b99c, e072ecd |
-| 8 | Benchmarks | in progress: scripts committed (7f2d7de, 89727c0); runs in progress | |
+| 8 | Benchmarks | done (scripted model; real-model runs not executed, no keys) | 7f2d7de, 89727c0, 2abe9c1 |
 | 9 | Docs and project files | in progress | |
 | 10 | Verification | pending | |
 

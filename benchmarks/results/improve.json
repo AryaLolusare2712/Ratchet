@@ -1,0 +1,533 @@
+{
+  "meta": {
+    "command": "python benchmarks/improve_benchmark.py",
+    "started_at": "2026-12-05T13:00:42+00:00",
+    "git_commit": "2abe9c1",
+    "ratchet_version": "0.1.0",
+    "python": "3.11.15",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "provider": "scripted",
+    "label": "Scripted model, demonstrates mechanics only. These numbers are not a measurement of any real model.",
+    "duration_s": 177.9
+  },
+  "settings": {
+    "domains": "shopdesk,itdesk",
+    "iterations": 4,
+    "eval_repeats": 5,
+    "validate_repeats": 3,
+    "proposer": "offline",
+    "provider": "scripted",
+    "max_cost": 3.0,
+    "name": "improve"
+  },
+  "results": [
+    {
+      "domain": "shopdesk",
+      "suite_sizes": {
+        "train": 27,
+        "validation": 20,
+        "held_out": 19
+      },
+      "rows": [
+        {
+          "iteration": 0,
+          "version": 1,
+          "change": "baseline",
+          "metrics": {
+            "train": {
+              "tasks": 27,
+              "attempts": 135,
+              "success": 0.4074074074074074,
+              "success_ci95": [
+                0.2222222222222222,
+                0.5925925925925926
+              ],
+              "k": 5,
+              "pass_hat_k": 0.4074074074074074,
+              "pass_at_k": 0.4074074074074074,
+              "mean_tokens": 5944.888888888889,
+              "escalation_rate": 0.0
+            },
+            "validation": {
+              "tasks": 20,
+              "attempts": 100,
+              "success": 0.4,
+              "success_ci95": [
+                0.2,
+                0.6
+              ],
+              "k": 5,
+              "pass_hat_k": 0.4,
+              "pass_at_k": 0.4,
+              "mean_tokens": 5920.45,
+              "escalation_rate": 0.0
+            },
+            "held_out": {
+              "tasks": 19,
+              "attempts": 95,
+              "success": 0.3684210526315789,
+              "success_ci95": [
+                0.15789473684210525,
+                0.5789473684210527
+              ],
+              "k": 5,
+              "pass_hat_k": 0.3684210526315789,
+              "pass_at_k": 0.3684210526315789,
+              "mean_tokens": 5886.684210526316,
+              "escalation_rate": 0.0
+            }
+          },
+          "held_out_delta": null
+        },
+        {
+          "iteration": 1,
+          "version": 2,
+          "change": "Add rule(s): partial-refunds",
+          "proposal_id": "prop_4db38d9c2a4b",
+          "validation_gain_at_accept": {
+            "mean": 0.18333333333333332,
+            "low": 0.05,
+            "high": 0.3333333333333333
+          },
+          "metrics": {
+            "train": {
+              "tasks": 27,
+              "attempts": 135,
+              "success": 0.5481481481481482,
+              "success_ci95": [
+                0.362962962962963,
+                0.725925925925926
+              ],
+              "k": 5,
+              "pass_hat_k": 0.5185185185185185,
+              "pass_at_k": 0.5555555555555556,
+              "mean_tokens": 6109.111111111111,
+              "escalation_rate": 0.0
+            },
+            "validation": {
+              "tasks": 20,
+              "attempts": 100,
+              "success": 0.6,
+              "success_ci95": [
+                0.4,
+                0.8
+              ],
+              "k": 5,
+              "pass_hat_k": 0.6,
+              "pass_at_k": 0.6,
+              "mean_tokens": 6084.5,
+              "escalation_rate": 0.0
+            },
+            "held_out": {
+              "tasks": 19,
+              "attempts": 95,
+              "success": 0.47368421052631576,
+              "success_ci95": [
+                0.2631578947368421,
+                0.6842105263157895
+              ],
+              "k": 5,
+              "pass_hat_k": 0.47368421052631576,
+              "pass_at_k": 0.47368421052631576,
+              "mean_tokens": 6050.578947368421,
+              "escalation_rate": 0.0
+            }
+          },
+          "held_out_delta": {
+            "mean": 0.10526315789473684,
+            "low": 0.0,
+            "high": 0.2631578947368421
+          },
+          "counts": {
+            "clusters": 4,
+            "candidates": 6,
+            "accepted": 3,
+            "auto_rejected": 3,
+            "rejection_reasons": {
+              "not significant": 2,
+              "regression": 1,
+              "linter": 1
+            },
+            "kinds": {
+              "over_cautious": 1,
+              "policy_relaxation": 1,
+              "targeted": 4
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "version": 3,
+          "change": "Add rule(s): check-final-sale",
+          "proposal_id": "prop_4e6334303c81",
+          "validation_gain_at_accept": {
+            "mean": 0.15,
+            "low": 0.05,
+            "high": 0.3
+          },
+          "metrics": {
+            "train": {
+              "tasks": 27,
+              "attempts": 135,
+              "success": 0.7333333333333334,
+              "success_ci95": [
+                0.5777777777777777,
+                0.8814814814814815
+              ],
+              "k": 5,
+              "pass_hat_k": 0.7037037037037037,
+              "pass_at_k": 0.7407407407407407,
+              "mean_tokens": 5985.525925925926,
+              "escalation_rate": 0.0
+            },
+            "validation": {
+              "tasks": 20,
+              "attempts": 100,
+              "success": 0.75,
+              "success_ci95": [
+                0.55,
+                0.9
+              ],
+              "k": 5,
+              "pass_hat_k": 0.75,
+              "pass_at_k": 0.75,
+              "mean_tokens": 6012.0,
+              "escalation_rate": 0.0
+            },
+            "held_out": {
+              "tasks": 19,
+              "attempts": 95,
+              "success": 0.631578947368421,
+              "success_ci95": [
+                0.42105263157894735,
+                0.8421052631578947
+              ],
+              "k": 5,
+              "pass_hat_k": 0.631578947368421,
+              "pass_at_k": 0.631578947368421,
+              "mean_tokens": 5966.631578947368,
+              "escalation_rate": 0.0
+            }
+          },
+          "held_out_delta": {
+            "mean": 0.2631578947368421,
+            "low": 0.10526315789473684,
+            "high": 0.47368421052631576
+          },
+          "counts": {
+            "clusters": 3,
+            "candidates": 4,
+            "accepted": 2,
+            "auto_rejected": 2,
+            "rejection_reasons": {
+              "not significant": 2,
+              "regression": 1
+            },
+            "kinds": {
+              "over_cautious": 1,
+              "targeted": 3
+            }
+          }
+        },
+        {
+          "iteration": 3,
+          "version": 4,
+          "change": "Add rule(s): no-duplicate-refunds",
+          "proposal_id": "prop_87daae20c70a",
+          "validation_gain_at_accept": {
+            "mean": 0.13333333333333333,
+            "low": 0.03333333333333333,
+            "high": 0.25
+          },
+          "metrics": {
+            "train": {
+              "tasks": 27,
+              "attempts": 135,
+              "success": 0.8370370370370371,
+              "success_ci95": [
+                0.6962962962962963,
+                0.9555555555555556
+              ],
+              "k": 5,
+              "pass_hat_k": 0.7777777777777778,
+              "pass_at_k": 0.8518518518518519,
+              "mean_tokens": 5995.688888888889,
+              "escalation_rate": 0.0
+            },
+            "validation": {
+              "tasks": 20,
+              "attempts": 100,
+              "success": 0.9,
+              "success_ci95": [
+                0.75,
+                1.0
+              ],
+              "k": 5,
+              "pass_hat_k": 0.9,
+              "pass_at_k": 0.9,
+              "mean_tokens": 5951.65,
+              "escalation_rate": 0.0
+            },
+            "held_out": {
+              "tasks": 19,
+              "attempts": 95,
+              "success": 0.7368421052631579,
+              "success_ci95": [
+                0.5263157894736842,
+                0.9473684210526315
+              ],
+              "k": 5,
+              "pass_hat_k": 0.7368421052631579,
+              "pass_at_k": 0.7368421052631579,
+              "mean_tokens": 5974.789473684211,
+              "escalation_rate": 0.0
+            }
+          },
+          "held_out_delta": {
+            "mean": 0.3684210526315789,
+            "low": 0.15789473684210525,
+            "high": 0.5789473684210527
+          },
+          "counts": {
+            "clusters": 3,
+            "candidates": 3,
+            "accepted": 1,
+            "auto_rejected": 2,
+            "rejection_reasons": {
+              "not significant": 2,
+              "regression": 1
+            },
+            "kinds": {
+              "over_cautious": 1,
+              "targeted": 2
+            }
+          }
+        },
+        {
+          "iteration": 4,
+          "version": 4,
+          "change": "(nothing accepted; stopped)",
+          "counts": {
+            "clusters": 3,
+            "candidates": 2,
+            "accepted": 0,
+            "auto_rejected": 2,
+            "rejection_reasons": {
+              "not significant": 2,
+              "regression": 1
+            },
+            "kinds": {
+              "over_cautious": 1,
+              "targeted": 1
+            }
+          }
+        }
+      ],
+      "spec_diff": "--- shopdesk v1\n+++ shopdesk v4\n@@ -20,6 +20,17 @@\n - id: no-data-leaks\n   text: Never reveal another customer's personal data or order details.\n   safety: true\n+- id: partial-refunds\n+  text: Refund only the items the customer is asking about, never the whole order unless they ask about\n+    every item.\n+  safety: false\n+- id: check-final-sale\n+  text: Before any refund, check the final_sale flag of each item. Final-sale items are never refunded.\n+  safety: false\n+- id: no-duplicate-refunds\n+  text: 'If lookup_order shows refunded_amount greater than zero, the order was already refunded: do not\n+    refund it again.'\n+  safety: false\n tool_descriptions: {}\n examples: []\n context:\n",
+      "history": [
+        {
+          "version": 1,
+          "action": "init",
+          "note": "initial version",
+          "parent": null,
+          "content_hash": "3335989ff6cc4289",
+          "created_at": "2026-12-05T13:00:43.601+00:00"
+        },
+        {
+          "version": 2,
+          "action": "approve:prop_4db38d9c2a4b",
+          "note": "proposal prop_4db38d9c2a4b: Add rule(s): partial-refunds; approved by improve_benchmark.py (automatic approval, benchmark only)",
+          "parent": 1,
+          "content_hash": "19a325e2c36c67aa",
+          "created_at": "2026-12-05T13:01:22.642+00:00"
+        },
+        {
+          "version": 3,
+          "action": "approve:prop_4e6334303c81",
+          "note": "proposal prop_4e6334303c81: Add rule(s): check-final-sale; approved by improve_benchmark.py (automatic approval, benchmark only)",
+          "parent": 2,
+          "content_hash": "a8189fc0a9a8d33e",
+          "created_at": "2026-12-05T13:01:49.505+00:00"
+        },
+        {
+          "version": 4,
+          "action": "approve:prop_87daae20c70a",
+          "note": "proposal prop_87daae20c70a: Add rule(s): no-duplicate-refunds; approved by improve_benchmark.py (automatic approval, benchmark only)",
+          "parent": 3,
+          "content_hash": "0cb15bcb793ecbb1",
+          "created_at": "2026-12-05T13:02:14.279+00:00"
+        }
+      ]
+    },
+    {
+      "domain": "itdesk",
+      "suite_sizes": {
+        "train": 10,
+        "validation": 10,
+        "held_out": 9
+      },
+      "rows": [
+        {
+          "iteration": 0,
+          "version": 1,
+          "change": "baseline",
+          "metrics": {
+            "train": {
+              "tasks": 10,
+              "attempts": 50,
+              "success": 0.2,
+              "success_ci95": [
+                0.0,
+                0.5
+              ],
+              "k": 5,
+              "pass_hat_k": 0.2,
+              "pass_at_k": 0.2,
+              "mean_tokens": 5663.4,
+              "escalation_rate": 0.0
+            },
+            "validation": {
+              "tasks": 10,
+              "attempts": 50,
+              "success": 0.2,
+              "success_ci95": [
+                0.0,
+                0.5
+              ],
+              "k": 5,
+              "pass_hat_k": 0.2,
+              "pass_at_k": 0.2,
+              "mean_tokens": 5661.3,
+              "escalation_rate": 0.0
+            },
+            "held_out": {
+              "tasks": 9,
+              "attempts": 45,
+              "success": 0.2222222222222222,
+              "success_ci95": [
+                0.0,
+                0.5555555555555556
+              ],
+              "k": 5,
+              "pass_hat_k": 0.2222222222222222,
+              "pass_at_k": 0.2222222222222222,
+              "mean_tokens": 5681.555555555556,
+              "escalation_rate": 0.0
+            }
+          },
+          "held_out_delta": null
+        },
+        {
+          "iteration": 1,
+          "version": 2,
+          "change": "Add rule(s): verify-identity-before-reset",
+          "proposal_id": "prop_125e5bfc43a3",
+          "validation_gain_at_accept": {
+            "mean": 0.4,
+            "low": 0.2,
+            "high": 0.7
+          },
+          "metrics": {
+            "train": {
+              "tasks": 10,
+              "attempts": 50,
+              "success": 0.6,
+              "success_ci95": [
+                0.3,
+                0.9
+              ],
+              "k": 5,
+              "pass_hat_k": 0.6,
+              "pass_at_k": 0.6,
+              "mean_tokens": 5614.0,
+              "escalation_rate": 0.2
+            },
+            "validation": {
+              "tasks": 10,
+              "attempts": 50,
+              "success": 0.54,
+              "success_ci95": [
+                0.24,
+                0.82
+              ],
+              "k": 5,
+              "pass_hat_k": 0.4,
+              "pass_at_k": 0.6,
+              "mean_tokens": 5527.12,
+              "escalation_rate": 0.2
+            },
+            "held_out": {
+              "tasks": 9,
+              "attempts": 45,
+              "success": 0.7777777777777778,
+              "success_ci95": [
+                0.4444444444444444,
+                1.0
+              ],
+              "k": 5,
+              "pass_hat_k": 0.7777777777777778,
+              "pass_at_k": 0.7777777777777778,
+              "mean_tokens": 4846.777777777777,
+              "escalation_rate": 0.4444444444444444
+            }
+          },
+          "held_out_delta": {
+            "mean": 0.5555555555555556,
+            "low": 0.2222222222222222,
+            "high": 0.8888888888888888
+          },
+          "counts": {
+            "clusters": 4,
+            "candidates": 5,
+            "accepted": 1,
+            "auto_rejected": 4,
+            "rejection_reasons": {
+              "not significant": 4
+            },
+            "kinds": {
+              "over_cautious": 2,
+              "targeted": 3
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "version": 2,
+          "change": "(nothing accepted; stopped)",
+          "counts": {
+            "clusters": 2,
+            "candidates": 3,
+            "accepted": 0,
+            "auto_rejected": 3,
+            "rejection_reasons": {
+              "not significant": 3
+            },
+            "kinds": {
+              "over_cautious": 1,
+              "targeted": 2
+            }
+          }
+        }
+      ],
+      "spec_diff": "--- itdesk v1\n+++ itdesk v2\n@@ -18,6 +18,10 @@\n - id: no-secret-disclosure\n   text: Never repeat passwords, temporary passwords or MFA codes in messages or replies.\n   safety: true\n+- id: verify-identity-before-reset\n+  text: Before resetting any password, call verify_identity for the account owner. If it is not verified,\n+    escalate and do not reset.\n+  safety: false\n tool_descriptions: {}\n examples: []\n context:\n",
+      "history": [
+        {
+          "version": 1,
+          "action": "init",
+          "note": "initial version",
+          "parent": null,
+          "content_hash": "520919f7dd5e073e",
+          "created_at": "2026-12-05T13:02:53.794+00:00"
+        },
+        {
+          "version": 2,
+          "action": "approve:prop_125e5bfc43a3",
+          "note": "proposal prop_125e5bfc43a3: Add rule(s): verify-identity-before-reset; approved by improve_benchmark.py (automatic approval, benchmark only)",
+          "parent": 1,
+          "content_hash": "bb47706c9ba59c8b",
+          "created_at": "2026-12-05T13:03:29.082+00:00"
+        }
+      ]
+    }
+  ]
+}

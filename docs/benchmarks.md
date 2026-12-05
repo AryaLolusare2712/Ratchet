@@ -1,3 +1,83 @@
 # Benchmarks
 
-(filled in after the benchmark runs complete)
+!!! warning "Scripted model, demonstrates mechanics only"
+    Every result on this page was produced with the deterministic **scripted model**, because no API keys were available. These results show that Ratchet's machinery works (no duplicate side effects, recovery after crashes, gating of harness changes). They are **not** a measurement of any real model. No real-model benchmark has been run; the commands to run one are at the end.
+
+All numbers below are copied from files in `benchmarks/results/`, each of which records the exact command, git commit, versions and platform. Scripts and how to run them are described in `benchmarks/README.md` in the repository.
+
+## 1. Chaos: Ratchet vs naive restart
+
+`python benchmarks/chaos_benchmark.py` (commit `7f2d7de`, Windows 10, Python 3.11.15, total 2,608 s). Results: `benchmarks/results/chaos.md` and `chaos.json`.
+
+Setup: tasks sampled per seed (seeds 0, 1, 2) from those that pass a fault-free run and perform at least one irreversible action. ShopDesk has 26 such tasks (16 sampled per seed, 48 task runs per configuration); ITDesk has 6 (all 6 per seed, 18 task runs). Every task runs in real subprocesses. **ratchet** resumes the same run from its journal after each crash; **naive** starts the task over under a new run ID with no journal and no idempotency keys.
+
+Duplicate irreversible effects are counted from the simulated external systems' own effect logs.
+
+| Domain | Faults | Mode | Succeeded | Passed or handed to a human | Duplicate irreversible effects | Unknown effects escalated |
+|---|---|---|---|---|---|---|
+| ShopDesk | crash after every irreversible call | ratchet | 100.0% | 100.0% | **0** | 0 |
+| | | naive | 0.0% | 0.0% | 48 | 0 |
+| ShopDesk | mixed (crashes, timeouts, 429, 5xx, truncation, model errors, slowness) | ratchet | 100.0% | 100.0% | **0** | 0 |
+| | | naive | 10.4% | 10.4% | 71 | 0 |
+| ShopDesk | external kill after 4, 9, 14 journal events | ratchet | 100.0% | 100.0% | **0** | 0 |
+| | | naive | 18.8% | 18.8% | 39 | 0 |
+| ITDesk | crash after every irreversible call | ratchet | 0.0% | 100.0% | **0** | 18 |
+| | | naive | 0.0% | 0.0% | 18 | 0 |
+| ITDesk | mixed | ratchet | 27.8% | 100.0% | **0** | 13 |
+| | | naive | 11.1% | 11.1% | 22 | 0 |
+| ITDesk | external kill after 4, 9, 14 journal events | ratchet | 100.0% | 100.0% | **0** | 0 |
+| | | naive | 0.0% | 0.0% | 9 | 0 |
+
+Recovery rate with Wilson 95% intervals (ratchet vs naive): ShopDesk crash-every-effect 100.0% of 48 [92.6%, 100.0%] vs 0.0% [0.0%, 7.4%]; ShopDesk mixed 100.0% [92.6%, 100.0%] vs 10.4% [4.5%, 22.2%]; ShopDesk kills 100.0% [92.6%, 100.0%] vs 18.8% [10.2%, 31.9%]; ITDesk kills 100.0% of 18 [82.4%, 100.0%] vs 0.0% [0.0%, 17.6%].
+
+Extra cost of recovery vs each mode's fault-free reference: Ratchet used +0% extra tokens on ShopDesk in all three configurations (completed steps come from the journal) and +45% to +64% extra wall time (process restarts); the naive loop used +73% to +128% extra tokens and +76% to +111% extra time. On ITDesk, Ratchet's token change is negative (-45%, -32%) because escalated runs stop early.
+
+How to read the ITDesk rows: ITDesk's SMS gateway (`notify_user`) deliberately has neither idempotency support nor a status lookup. When a crash cuts that call off, nobody can know whether the SMS went out, so Ratchet escalates to a human (`ratchet effects resolve`) instead of re-sending. Those runs are not successes; they are reported as "handed to a human". The naive loop re-sends and duplicates.
+
+## 2. Improvement iterations
+
+`python benchmarks/improve_benchmark.py` (commit `2abe9c1`, offline proposer, total 178 s). Results: `benchmarks/results/improve.md` and `improve.json`.
+
+Each iteration mines train failures, proposes candidates, lints them, validates them in the replay sandbox (3 attempts per task), and stores proposals. To run several iterations unattended, the benchmark **approves the best accepted proposal automatically**, labelled as such in the spec history. Every version is then evaluated live with 5 attempts per task (seed 100). Intervals are 95% bootstrap over tasks; the held-out change is a paired bootstrap interval vs the baseline.
+
+**ShopDesk** (train 27, validation 20, held-out 19 tasks)
+
+| Version | Change | Train | Validation | Held-out | Held-out change vs v1 | Candidates / accepted |
+|---|---|---|---|---|---|---|
+| v1 | baseline | 40.7% [22.2, 59.3] | 40.0% [20.0, 60.0] | 36.8% [15.8, 57.9] | | |
+| v2 | rule `partial-refunds` | 54.8% [36.3, 72.6] | 60.0% [40.0, 80.0] | 47.4% [26.3, 68.4] | +10.5 pts [+0.0, +26.3] | 6 / 3 |
+| v3 | rule `check-final-sale` | 73.3% [57.8, 88.1] | 75.0% [55.0, 90.0] | 63.2% [42.1, 84.2] | +26.3 pts [+10.5, +47.4] | 4 / 2 |
+| v4 | rule `no-duplicate-refunds` | 83.7% [69.6, 95.6] | 90.0% [75.0, 100.0] | 73.7% [52.6, 94.7] | +36.8 pts [+15.8, +57.9] | 3 / 1 |
+| (iteration 4) | nothing accepted; stopped | | | | | 2 / 0 |
+
+**ITDesk** (train 10, validation 10, held-out 9 tasks)
+
+| Version | Change | Train | Validation | Held-out | Held-out change vs v1 | Candidates / accepted |
+|---|---|---|---|---|---|---|
+| v1 | baseline | 20.0% [0.0, 50.0] | 20.0% [0.0, 50.0] | 22.2% [0.0, 55.6] | | |
+| v2 | rule `verify-identity-before-reset` | 60.0% [30.0, 90.0] | 54.0% [24.0, 82.0] | 77.8% [44.4, 100.0] | +55.6 pts [+22.2, +88.9] | 5 / 1 |
+| (iteration 2) | nothing accepted; stopped | | | | | 3 / 0 |
+
+Auto-rejections across all iterations, by reason (a candidate can have more than one): ShopDesk: policy linter 1, not significant on validation 8, regression on the regression set 4; ITDesk: not significant 7. The linter rejection is the offline proposer's deliberate "raise the approval limit" candidate; the regressions are its deliberate "escalate before every refund" candidates.
+
+How to read this:
+
+* **This demonstrates the gating machinery, not self-improvement.** The offline proposer's targeted fixes come from remediation hints written by the suite author. What the run shows is that the loop mines from train, refuses unsafe and over-cautious candidates, accepts only significant validation gains, and that accepted changes transfer to held-out tasks it never saw.
+* **Intervals are wide** with 9-27 tasks per split. The first ShopDesk step's held-out interval includes zero.
+* **pass^5 equals success here** because the scripted model is deterministic for these tasks, so it says nothing about real-model consistency.
+* Each run stopped when no further candidate passed the accept rule; remaining failures are cases the remediation hints do not cover.
+
+## 3. Model comparison
+
+Not run: no API keys were configured. The dry run (`python benchmarks/model_comparison.py --dry-run`, results in `benchmarks/results/model_comparison_dry_run.md`) made no model calls and estimates, for ITDesk held-out (9 tasks, 3 attempts each, scripted token count of 5,682 per attempt times a safety margin of 3), about 460,000 tokens per provider: an estimated $0.083 for `claude-haiku-5-5`, $0.083 for `gpt-6-luna` and $0.341 for `gemini-3.5-flash-lite` at the 2026-12-05 list prices. These are planning numbers, not results.
+
+To run it (needs at least one key in `.env`):
+
+```bash
+uv sync --all-extras
+uv run python benchmarks/model_comparison.py --dry-run
+uv run python benchmarks/model_comparison.py --domain itdesk --split held_out --repeats 3 --max-cost 2
+uv run python benchmarks/improve_benchmark.py --proposer llm --provider anthropic --max-cost 3 --name improve_anthropic
+```
+
+The total cap is split equally between configured providers; a provider that hits its share is reported as stopped, never silently dropped.
