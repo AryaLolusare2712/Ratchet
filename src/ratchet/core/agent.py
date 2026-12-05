@@ -566,7 +566,8 @@ class Agent:
 
     def _fault(self, run_id: str, step: int, tool: str, phase: Any, fault_key: str) -> None:
         if self.faults is not None:
-            self.faults.on_tool(run_id, step, tool, phase, fault_key)
+            effect = self.tools.get(tool).effect.value if tool in self.tools else None
+            self.faults.on_tool(run_id, step, tool, phase, fault_key, effect)
 
 
 def _jsonable(value: Any) -> Any:

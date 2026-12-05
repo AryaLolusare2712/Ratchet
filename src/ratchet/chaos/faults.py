@@ -56,6 +56,8 @@ class FaultSpec(BaseModel):
         id: Unique id within the schedule (used for fire-once bookkeeping).
         kind: What to inject.
         tool: Only for calls to this tool (``None`` = any tool).
+        effect: Only for tools of this effect class (``read``, ``idempotent_write``,
+            ``irreversible``); ``None`` = any.
         step: Only at this step number (``None`` = any step).
         probability: Chance of firing at each matching point (``1.0`` = always).
         phase: For crashes: where in the step to crash.
@@ -68,6 +70,7 @@ class FaultSpec(BaseModel):
     id: str
     kind: FaultKind
     tool: str | None = None
+    effect: str | None = None
     step: int | None = None
     probability: float = Field(default=1.0, ge=0.0, le=1.0)
     phase: CrashPhase = "after_call"
@@ -92,6 +95,13 @@ class FaultInjector:
         journal: Used to record fired faults so each fires at most once per run.
         crash_mode: ``exit`` really kills the process; ``raise`` raises :class:`SimulatedCrash`.
         sleep: Injected for tests.
+        true_effects: Real effect class per tool name. Used for ``effect`` filters
+            when the runtime under test has been given altered effect classes (the
+            naive baseline treats every tool as a read).
+        once_per: ``run`` (default) fires each fault at most once per run id.
+            ``journal`` fires it at most once across every run in the journal, so a
+            runtime that restarts a task under a *new* run id is not crashed again
+            (used by the naive chaos baseline, one journal per task).
 
     """
 
@@ -101,8 +111,12 @@ class FaultInjector:
         journal: JournalStore,
         crash_mode: Literal["exit", "raise"] = "exit",
         sleep: Callable[[float], None] = time.sleep,
+        true_effects: dict[str, str] | None = None,
+        once_per: Literal["run", "journal"] = "run",
     ) -> None:
         self.schedule = schedule
+        self.true_effects = true_effects or {}
+        self.once_per = once_per
         self.journal = journal
         self.crash_mode = crash_mode
         self._sleep = sleep
@@ -111,16 +125,19 @@ class FaultInjector:
     # -- hooks called by the runtime -------------------------------------------
     def on_model(self, run_id: str, step: int, fault_key: str) -> None:
         """Called before a model call that is not yet in the journal."""
-        for f in self._matching(run_id, step, None, fault_key):
+        for f in self._matching(run_id, step, None, None, fault_key):
             if f.kind == "crash" and f.phase == "before_model":
                 self._crash(run_id, step, f)
             elif f.kind == "model_error":
                 self._record(run_id, step, f)
                 raise ModelError("Injected model error (chaos).")
 
-    def on_tool(self, run_id: str, step: int, tool: str, phase: CrashPhase | Literal["before_call"], fault_key: str) -> None:
+    def on_tool(
+        self, run_id: str, step: int, tool: str, phase: CrashPhase | Literal["before_call"], fault_key: str, effect: str | None = None
+    ) -> None:
         """Called at each phase of a tool step."""
-        for f in self._matching(run_id, step, tool, fault_key):
+        effect = self.true_effects.get(tool, effect)
+        for f in self._matching(run_id, step, tool, effect, fault_key):
             if f.kind == "crash":
                 if f.phase == phase:
                     self._crash(run_id, step, f)
@@ -147,13 +164,15 @@ class FaultInjector:
                     raise MalformedOutputError(f"Injected truncated output from '{tool}' (chaos).")
 
     # -- internals --------------------------------------------------------------
-    def _matching(self, run_id: str, step: int, tool: str | None, fault_key: str) -> list[FaultSpec]:
+    def _matching(self, run_id: str, step: int, tool: str | None, effect: str | None, fault_key: str) -> list[FaultSpec]:
         out: list[FaultSpec] = []
         for f in self.schedule.faults:
             is_model_fault = f.kind == "model_error" or (f.kind == "crash" and f.phase == "before_model")
             if (tool is None) != is_model_fault:
                 continue
             if f.tool is not None and f.tool != tool:
+                continue
+            if f.effect is not None and f.effect != effect:
                 continue
             if f.step is not None and f.step != step:
                 continue
@@ -166,10 +185,9 @@ class FaultInjector:
 
     def _already_fired(self, run_id: str, f: FaultSpec, step: int) -> bool:
         """Crashes fire at most once per run; other faults at most once per step."""
-        for e in self.journal.events(run_id):
-            if e.kind == "fault" and e.payload.get("fault_id") == f.id and (f.kind == "crash" or e.step == step):
-                return True
-        return False
+        run_ids = [r.run_id for r in self.journal.list_runs()] if self.once_per == "journal" else [run_id]
+        events = [e for rid in run_ids for e in self.journal.events(rid)]
+        return any(e.kind == "fault" and e.payload.get("fault_id") == f.id and (f.kind == "crash" or e.step == step) for e in events)
 
     def _record(self, run_id: str, step: int, f: FaultSpec) -> None:
         self.journal.append(run_id, step, "fault", {"fault_id": f.id, "kind": f.kind, "phase": f.phase, "tool": f.tool})
