@@ -219,10 +219,10 @@ def test_override_without_a_reason_is_refused(tmp_path: Any) -> None:
     from ratchet.spec.store import SpecStore
     from ratchet.storage import Database
 
-    with pytest.raises(RatchetError, match="written reason"):
+    with Database(tmp_path / "p.db") as db, pytest.raises(RatchetError, match="written reason"):
         approve_proposal(
             "prop_x",
-            proposals=ProposalStore(Database(tmp_path / "p.db")),
+            proposals=ProposalStore(db),
             specs=SpecStore(tmp_path / "specs"),
             effects={},
             by="me",

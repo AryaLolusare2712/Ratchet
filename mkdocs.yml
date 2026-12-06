@@ -1,5 +1,9 @@
 site_name: Ratchet
 site_description: A crash-safe runtime for tool-using AI agents that improves its own harness from failures, safely.
+site_url: https://manobhisriram.github.io/Ratchet/
+repo_url: https://github.com/manobhisriram/Ratchet
+repo_name: manobhisriram/Ratchet
+edit_uri: edit/main/docs/
 docs_dir: docs
 strict: true
 

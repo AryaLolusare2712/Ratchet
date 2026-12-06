@@ -71,7 +71,8 @@ def test_write_report_chooses_format_from_extension(tmp_path: Path) -> None:
 
 def test_eval_document_labels_scripted_runs() -> None:
     domain = load_domain("itdesk")
-    report = EvalRunner(domain, ScriptedModel(domain.scripted_policy())).run(domain.default_spec(), repeats=1, task_ids=["it-001-reset_ok"])  # type: ignore[arg-type]
+    with EvalRunner(domain, ScriptedModel(domain.scripted_policy())) as runner:  # type: ignore[arg-type]
+        report = runner.run(domain.default_spec(), repeats=1, task_ids=["it-001-reset_ok"])
     md = eval_document(report).to_markdown()
     assert SCRIPTED_NOTE in md
     assert "train" in md

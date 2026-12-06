@@ -6,7 +6,7 @@ Only the latest release receives security fixes while the project is in alpha (0
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue**. Use GitHub's private vulnerability reporting ("Report a vulnerability" under the repository's Security tab). Include what you found, how to reproduce it, and the impact you expect. We aim to acknowledge reports within 5 working days and to agree on a disclosure date with you.
+Please **do not open a public issue**. Use GitHub's private vulnerability reporting: [report a vulnerability](https://github.com/manobhisriram/Ratchet/security/advisories/new) (also under the repository's Security tab). Include what you found, how to reproduce it, and the impact you expect. We aim to acknowledge reports within 5 working days and to agree on a disclosure date with you.
 
 ## What counts
 

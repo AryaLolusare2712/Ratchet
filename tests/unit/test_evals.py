@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,7 @@ from ratchet.evals.graders import grade, lookup
 from ratchet.evals.metrics import Interval, bootstrap_mean, paired_difference, pass_at_k, pass_hat_k, wilson_interval
 from ratchet.evals.runner import EvalRunner, compute_metrics
 from ratchet.evals.suite import LLMJudgeGrader, OutcomeGrader, StateGrader, Task, TaskSuite, TrajectoryGrader, load_suite
-from ratchet.journal.store import RunStatus
+from ratchet.journal.store import RunStatus, SQLiteJournal
 from ratchet.models.base import ModelRequest, ModelResponse
 from ratchet.models.scripted import ScriptedModel
 from ratchet.replay.sandbox import RecordingStore
@@ -193,8 +194,22 @@ def scripted(domain: Any) -> ScriptedModel:
     return ScriptedModel(domain.scripted_policy())
 
 
-def test_runner_live_metrics_are_consistent(shop: Any) -> None:
-    runner = EvalRunner(shop, scripted(shop))
+@pytest.fixture
+def make_runner() -> Iterator[Callable[..., EvalRunner]]:
+    """EvalRunner factory that closes every runner when the test ends."""
+    made: list[EvalRunner] = []
+
+    def make(*args: Any, **kwargs: Any) -> EvalRunner:
+        made.append(EvalRunner(*args, **kwargs))
+        return made[-1]
+
+    yield make
+    for runner in made:
+        runner.close()
+
+
+def test_runner_live_metrics_are_consistent(shop: Any, make_runner: Callable[..., EvalRunner]) -> None:
+    runner = make_runner(shop, scripted(shop))
     ids = [t.id for t in shop.suite().tasks[:4]] + [t.id for t in shop.suite().split("held_out")[:2]]
     seen: list[str] = []
     runner.progress = lambda a: seen.append(a.task_id)
@@ -212,17 +227,17 @@ def test_runner_live_metrics_are_consistent(shop: Any) -> None:
     assert report.per_task_success("held_out").keys() <= set(ids)
 
 
-def test_runner_rejects_bad_arguments(shop: Any) -> None:
-    runner = EvalRunner(shop, scripted(shop))
+def test_runner_rejects_bad_arguments(shop: Any, make_runner: Callable[..., EvalRunner]) -> None:
+    runner = make_runner(shop, scripted(shop))
     with pytest.raises(ConfigError):
         runner.run(shop.default_spec(), repeats=0)
     with pytest.raises(ConfigError, match="recordings"):
         runner.run(shop.default_spec(), mode="replay")
 
 
-def test_runner_record_then_replay_matches_live(shop: Any, tmp_path: Path) -> None:
+def test_runner_record_then_replay_matches_live(shop: Any, tmp_path: Path, make_runner: Callable[..., EvalRunner]) -> None:
     db = Database(tmp_path / "r.db", durability="normal")
-    runner = EvalRunner(shop, scripted(shop), recordings=RecordingStore(db))
+    runner = make_runner(shop, scripted(shop), recordings=RecordingStore(db))
     ids = [t.id for t in shop.suite().tasks[:6]]
     live = runner.run(shop.default_spec(), repeats=1, task_ids=ids, record=True)
     replayed = runner.run(shop.default_spec(), repeats=1, task_ids=ids, mode="replay")
@@ -235,8 +250,34 @@ def test_runner_record_then_replay_matches_live(shop: Any, tmp_path: Path) -> No
     db.close()
 
 
-def test_runner_answers_approvals_as_the_task_says(shop: Any) -> None:
-    runner = EvalRunner(shop, scripted(shop))
+def test_runner_closes_the_journals_it_creates(shop: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each replay attempt's in-memory journal, and the runner's own journal, are closed (no leaked connections)."""
+    closed: list[SQLiteJournal] = []
+    original = SQLiteJournal.close
+
+    def tracking_close(self: SQLiteJournal) -> None:
+        closed.append(self)
+        original(self)
+
+    monkeypatch.setattr(SQLiteJournal, "close", tracking_close)
+    task_id = shop.suite().tasks[0].id
+    with Database(tmp_path / "r.db", durability="normal") as db:
+        runner = EvalRunner(shop, scripted(shop), recordings=RecordingStore(db))
+        runner.run(shop.default_spec(), repeats=1, task_ids=[task_id], record=True)
+        assert closed == []
+        runner.run(shop.default_spec(), repeats=2, task_ids=[task_id], mode="replay")
+        assert len(closed) == 2  # one per replay attempt
+        with runner:
+            pass
+        assert closed[-1] is runner.journal
+    shared = SQLiteJournal(":memory:")
+    EvalRunner(shop, scripted(shop), journal=shared).close()
+    shared.create_run("still-open", {}, {}, "s", 1, "h")  # a journal passed in stays open for its owner
+    shared.close()
+
+
+def test_runner_answers_approvals_as_the_task_says(shop: Any, make_runner: Callable[..., EvalRunner]) -> None:
+    runner = make_runner(shop, scripted(shop))
     for approval in ("approve", "reject"):
         task = next(t for t in shop.suite().tasks if t.approval == approval)
         result = runner.run_attempt(shop.default_spec(), task, 0)

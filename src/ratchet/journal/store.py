@@ -256,7 +256,19 @@ class SQLiteJournal:
     """
 
     def __init__(self, db: Database | Path | str) -> None:
+        self._owns_db = not isinstance(db, Database)
         self.db = db if isinstance(db, Database) else Database(db)
+
+    def close(self) -> None:
+        """Close the connection if this journal opened it; a shared :class:`Database` is closed by its owner."""
+        if self._owns_db:
+            self.db.close()
+
+    def __enter__(self) -> SQLiteJournal:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
 
     # -- runs -----------------------------------------------------------------
     def create_run(

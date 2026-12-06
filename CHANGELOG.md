@@ -2,7 +2,7 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## 0.1.0 - 2026-12-06
+## [0.1.0] - 2026-12-06
 
 First public release.
 
@@ -22,5 +22,7 @@ First public release.
 - CLI: `init`, `doctor`, `run`, `resume`, `runs`, `eval`, `replay`, `chaos`, `improve`, `review`, `approve`, `reject`, `rollback`, `spec`, `approvals`, `effects`, `traces`, `report`, `demo`.
 - Benchmarks (chaos, improvement, model comparison) with results saved in `benchmarks/results/`.
 - Local models with Ollama: guide (`docs/guides/local-models-ollama.md`); `ratchet doctor` reads the Ollama server's context length and warns when it is below 8,192 tokens; the placeholder key `ollama` is not treated as a secret.
+- Eval runs close every SQLite connection they open (replay attempts leaked one in-memory journal each; Python 3.13+ reported them as `ResourceWarning`).
 - Hardening from an independent pre-release review: a human-resolved effect is never re-executed more than once; concurrent resumes of one run execute each tool intent once; policy limits fail closed on non-numeric arguments; untrusted trace text cannot escape the proposer's data wrappers; run status, CLI tables and OTLP header values are redacted; overriding the linter requires a written reason.
 
+[0.1.0]: https://github.com/manobhisriram/Ratchet/releases/tag/v0.1.0

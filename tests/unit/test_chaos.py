@@ -93,6 +93,7 @@ def _fires(sched: FaultSchedule) -> list[bool]:
             out.append(False)
         except RateLimitError:
             out.append(True)
+    journal.close()
     return out
 
 

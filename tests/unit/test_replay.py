@@ -38,9 +38,10 @@ def replay(
     recording: Recording, model: ScriptedModel, simulator: dict[str, Any] | None = None, sim_env: Any = None
 ) -> tuple[Any, ReplayStats]:
     tools, replayer = replay_tools(bank_tools(), recording, simulator or {}, sim_env)
-    agent = Agent(spec=bank_spec(), model=model, tools=tools, journal=SQLiteJournal(":memory:"), sleep=no_sleep)
-    with replay_guard():
-        result = agent.run("pay alice 30")
+    with SQLiteJournal(":memory:") as journal:
+        agent = Agent(spec=bank_spec(), model=model, tools=tools, journal=journal, sleep=no_sleep)
+        with replay_guard():
+            result = agent.run("pay alice 30")
     return result, replayer.finish()
 
 
@@ -156,9 +157,10 @@ def test_stand_ins_hold_no_reference_to_real_handlers_or_status_checks() -> None
 
 def test_a_replay_agent_given_real_tools_cannot_reach_the_bank(bank: Bank) -> None:
     """Even a mis-wired replay (real tools passed in) is stopped by the guard, not by convention."""
-    agent = Agent(spec=bank_spec(), model=pay_model(), tools=bank_tools(), journal=SQLiteJournal(":memory:"), env=bank, sleep=no_sleep)
-    with replay_guard(), pytest.raises(ReplaySafetyError):
-        agent.run("pay alice 30")
+    with SQLiteJournal(":memory:") as journal:
+        agent = Agent(spec=bank_spec(), model=pay_model(), tools=bank_tools(), journal=journal, env=bank, sleep=no_sleep)
+        with replay_guard(), pytest.raises(ReplaySafetyError):
+            agent.run("pay alice 30")
     assert bank.payments == []
     assert bank.calls == {}
 

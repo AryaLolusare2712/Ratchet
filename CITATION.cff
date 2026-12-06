@@ -7,6 +7,8 @@ authors:
 version: 0.1.0
 date-released: 2026-12-06
 license: Apache-2.0
+repository-code: "https://github.com/manobhisriram/Ratchet"
+url: "https://manobhisriram.github.io/Ratchet/"
 keywords:
   - agents
   - large language models

@@ -2,7 +2,12 @@
 
 **A crash-safe runtime for tool-using AI agents that improves its own harness from failures, safely.**
 
-![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue) ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+[![CI](https://github.com/manobhisriram/Ratchet/actions/workflows/ci.yml/badge.svg)](https://github.com/manobhisriram/Ratchet/actions/workflows/ci.yml)
+[![Docs](https://github.com/manobhisriram/Ratchet/actions/workflows/docs.yml/badge.svg)](https://manobhisriram.github.io/Ratchet/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Python 3.11 | 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml)
+
+**Documentation: [manobhisriram.github.io/Ratchet](https://manobhisriram.github.io/Ratchet/)**
 
 AI agents that take real actions (refunds, emails, password resets, access grants) fail in two ways:
 
@@ -66,10 +71,10 @@ The gates did what they are for. The linter blocked a candidate that raised the 
 
 | | |
 |---|---|
-| Tests | **241 passed**, plus 8 opt-in live-provider tests; the full gate passed 3 times in a row |
+| Tests | **242 passed**, plus 8 opt-in live-provider tests, on every CI job |
 | Coverage | **93.4%** of `src/ratchet` (the CI gate requires 90%) |
 | Static checks | ruff lint and format (including Markdown code blocks), pyright in strict mode: 0 errors |
-| Platforms | Gate run on Windows 10 with Python 3.11; the CI workflow runs it on Linux, macOS and Windows with Python 3.11, 3.12 and 3.13 |
+| Platforms | [CI](https://github.com/manobhisriram/Ratchet/actions/workflows/ci.yml) runs the full gate on Linux, macOS and Windows with Python 3.11, 3.12, 3.13 and 3.14 |
 | Domains | ShopDesk (66 tasks) and ITDesk (29 tasks), each split into train, validation and held-out |
 
 ## Real-model benchmarks (coming soon)
@@ -167,6 +172,26 @@ Runnable version: [`examples/wrap_existing_agent.py`](examples/wrap_existing_age
 
 ## How it works
 
+```mermaid
+flowchart LR
+    subgraph Runtime["Crash-safe runtime"]
+        A[Agent step] --> P{Policy}
+        P -- allowed --> J[(Journal and<br/>effect ledger)]
+        J --> T[Tool call with<br/>idempotency key]
+        T --> J
+        J -. crash .-> R[Resume: answer done steps<br/>from the journal, reconcile<br/>the interrupted one]
+        R --> A
+    end
+    subgraph Loop["Improvement loop"]
+        F[Mine train failures] --> C[Cluster] --> X[Propose spec change]
+        X --> L{Linter} --> V{Replay validation:<br/>regression set +<br/>significance test}
+        V --> H{Human approval}
+        H -- approve --> S[New spec version]
+    end
+    A -. eval runs on the train split .-> F
+    S -- harness spec --> A
+```
+
 * **Journal and effect ledger.** Intent before, result after, in SQLite (WAL, fsync on commit). Resume answers completed steps from the journal. An interrupted step is reconciled by effect class: reads and idempotent writes re-run (same key); irreversible calls are checked with the tool's status check, or escalated to a human if there is none. [More](docs/concepts/journal-and-effects.md)
 * **Policy.** Tools must be explicitly allowed; irreversible tools can be capped, gated behind human approval and ordered. Limits fail closed. [More](docs/concepts/policy.md)
 * **Harness spec.** Instructions, rules, tool descriptions, examples, context, retry, budgets and policy in one YAML file, versioned, diffable and roll-backable. It is the only thing the improvement loop can change. [More](docs/concepts/harness-spec.md)
@@ -186,7 +211,7 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Decisions: [docs/adr](docs/adr
 
 ## Documentation
 
-`uv sync --group docs && uv run mkdocs serve`, or read [docs/](docs/index.md) directly: getting started, concepts, guides, [CLI reference](docs/cli.md), [configuration](docs/configuration.md), [known limitations](docs/known-limitations.md), [related work](docs/related-work-research.md).
+Online at **[manobhisriram.github.io/Ratchet](https://manobhisriram.github.io/Ratchet/)**. Locally: `uv sync --group docs && uv run mkdocs serve`, or read [docs/](docs/index.md) directly: getting started, concepts, guides, [CLI reference](docs/cli.md), [configuration](docs/configuration.md), [known limitations](docs/known-limitations.md), [related work](docs/related-work-research.md).
 
 ## Development
 

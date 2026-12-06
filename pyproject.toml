@@ -31,6 +31,13 @@ dependencies = [
   "rich>=14,<16",
 ]
 
+[project.urls]
+Homepage = "https://github.com/manobhisriram/Ratchet"
+Repository = "https://github.com/manobhisriram/Ratchet"
+Issues = "https://github.com/manobhisriram/Ratchet/issues"
+Documentation = "https://manobhisriram.github.io/Ratchet/"
+Changelog = "https://github.com/manobhisriram/Ratchet/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 anthropic = ["anthropic>=2.17,<3"]
 openai = ["openai>=3.65,<4"]

@@ -166,9 +166,9 @@ def doctor() -> None:
     from ratchet.evals.runner import EvalRunner
 
     d = domain_of("shopdesk")
-    runner = EvalRunner(d, scripted_model(d))
     task = d.suite().tasks[0]
-    report = runner.run(d.default_spec(), splits=(task.split,), repeats=1, task_ids=[task.id])
+    with EvalRunner(d, scripted_model(d)) as runner:
+        report = runner.run(d.default_spec(), splits=(task.split,), repeats=1, task_ids=[task.id])
     ok = report.attempts[0].status == "completed"
     console.print(("[green]OK[/green]" if ok else "[red]FAILED[/red]") + f": offline smoke run of {task.id} ({report.attempts[0].status}).")
     if not ok:

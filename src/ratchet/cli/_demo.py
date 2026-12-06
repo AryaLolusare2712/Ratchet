@@ -49,8 +49,8 @@ def _fresh(home: Path) -> None:
 def _crash_tasks(domain: Domain, count: int = 4) -> list[Task]:
     """Tasks that pass under the default spec and take an irreversible action."""
     irreversible = {t.name for t in domain.tools() if t.effect is EffectClass.IRREVERSIBLE}
-    runner = EvalRunner(domain, scripted_model(domain))
-    report = runner.run(domain.default_spec(), repeats=1)
+    with EvalRunner(domain, scripted_model(domain)) as runner:
+        report = runner.run(domain.default_spec(), repeats=1)
     chosen: list[str] = []
     for a in report.attempts:
         if a.passed and any(t in irreversible for t in a.tool_sequence) and a.task_id not in chosen:

@@ -56,7 +56,8 @@ def candidate_tasks(domain_ref: str) -> list[Task]:
         irreversible = {t.name for t in domain.tools() if t.effect is EffectClass.IRREVERSIBLE}
         script = domain.scripted_policy()
         assert script is not None
-        report = EvalRunner(domain, ScriptedModel(script)).run(domain.default_spec(), repeats=1)
+        with EvalRunner(domain, ScriptedModel(script)) as runner:
+            report = runner.run(domain.default_spec(), repeats=1)
         ok = {a.task_id for a in report.attempts if a.passed and any(t in irreversible for t in a.tool_sequence)}
         _CANDIDATES[domain_ref] = [t for t in domain.suite().tasks if t.id in ok]
     return _CANDIDATES[domain_ref]

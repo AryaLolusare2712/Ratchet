@@ -5,7 +5,7 @@ Thanks for helping. Ratchet is about agents that take real actions, so correctne
 ## Set up
 
 ```bash
-git clone <your fork> && cd ratchet
+git clone https://github.com/<your-username>/Ratchet.git && cd Ratchet   # your fork of manobhisriram/Ratchet
 uv sync --all-extras --group docs     # Python 3.11+
 uv run pre-commit install
 ```
@@ -35,6 +35,6 @@ Short imperative subject (`Add status check to ITDesk password reset`), a body e
 
 ## Reporting bugs and proposing features
 
-Use the issue templates. For security problems, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
+Use the issue templates at https://github.com/manobhisriram/Ratchet/issues; questions and ideas are welcome in [Discussions](https://github.com/manobhisriram/Ratchet/discussions). For security problems, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 By contributing you agree that your contributions are licensed under the Apache License 2.0 and that you follow the [Code of Conduct](CODE_OF_CONDUCT.md).

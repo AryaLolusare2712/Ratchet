@@ -79,7 +79,8 @@ def main() -> None:
 
     script = domain.scripted_policy()
     assert script is not None
-    estimate_report = EvalRunner(domain, ScriptedModel(script)).run(domain.default_spec(), splits=(args.split,), repeats=1)
+    with EvalRunner(domain, ScriptedModel(script)) as estimator:
+        estimate_report = estimator.run(domain.default_spec(), splits=(args.split,), repeats=1)
     est_in = sum(a.tokens for a in estimate_report.attempts) / max(len(estimate_report.attempts), 1)
     attempts = len(tasks) * args.repeats
     active = [p for p in providers if configured(settings, p)]
@@ -152,7 +153,8 @@ def main() -> None:
         stopped = ""
         report = None
         try:
-            report = EvalRunner(domain, model).run(domain.default_spec(), splits=(args.split,), repeats=args.repeats, seed=0)
+            with EvalRunner(domain, model) as runner:
+                report = runner.run(domain.default_spec(), splits=(args.split,), repeats=args.repeats, seed=0)
         except CostCapExceededError as exc:
             stopped = f"cost cap reached: {exc.message}"
         except RatchetError as exc:

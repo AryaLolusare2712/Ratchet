@@ -138,13 +138,27 @@ class EvalRunner:
     ) -> None:
         self.domain = domain
         self.model = model
-        self.journal = journal or SQLiteJournal(":memory:")
+        self._own_journal: SQLiteJournal | None = None
+        if journal is None:
+            journal = self._own_journal = SQLiteJournal(":memory:")
+        self.journal: JournalStore = journal
         self.tracer = tracer or Tracer()
         self.recordings = recordings
         self.redactor = redactor
         self.judge = judge
         self.progress = progress
         self.suite = domain.suite()
+
+    def close(self) -> None:
+        """Close the in-memory journal this runner created (a journal passed in is closed by its owner)."""
+        if self._own_journal is not None:
+            self._own_journal.close()
+
+    def __enter__(self) -> EvalRunner:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
 
     def run(
         self,
@@ -208,16 +222,17 @@ class EvalRunner:
                 if recording is None:
                     raise ConfigError(f"No recording for task '{task.id}'.", hint="Run `ratchet eval --record` first.")
                 tools, replayer = replay_tools(self.domain.tools(), recording, self.domain.simulator(), env, self.redactor)
-                agent = Agent(
-                    spec=spec,
-                    model=self.model,
-                    tools=tools,
-                    journal=SQLiteJournal(":memory:"),
-                    tracer=Tracer(redactor=self.redactor),
-                    env=None,
-                )
-                with replay_guard():
-                    run = self._drive(agent, task, meta)
+                with SQLiteJournal(":memory:") as replay_journal:
+                    agent = Agent(
+                        spec=spec,
+                        model=self.model,
+                        tools=tools,
+                        journal=replay_journal,
+                        tracer=Tracer(redactor=self.redactor),
+                        env=None,
+                    )
+                    with replay_guard():
+                        run = self._drive(agent, task, meta)
                 stats = replayer.finish()
             snapshot = env.snapshot()
         finally:
