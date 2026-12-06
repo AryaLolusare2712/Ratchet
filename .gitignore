@@ -38,3 +38,6 @@ site/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Local machine notes (never published)
+docs/local-setup-report.md
