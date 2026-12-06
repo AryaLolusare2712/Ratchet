@@ -173,8 +173,9 @@ Runnable version: [`examples/wrap_existing_agent.py`](examples/wrap_existing_age
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph Runtime["Crash-safe runtime"]
+        direction LR
         A[Agent step] --> P{Policy}
         P -- allowed --> J[(Journal and<br/>effect ledger)]
         J --> T[Tool call with<br/>idempotency key]
@@ -183,13 +184,14 @@ flowchart LR
         R --> A
     end
     subgraph Loop["Improvement loop"]
+        direction LR
         F[Mine train failures] --> C[Cluster] --> X[Propose spec change]
         X --> L{Linter} --> V{Replay validation:<br/>regression set +<br/>significance test}
         V --> H{Human approval}
         H -- approve --> S[New spec version]
     end
-    A -. eval runs on the train split .-> F
-    S -- harness spec --> A
+    Runtime -. eval runs on the train split .-> Loop
+    Loop -- approved spec version --> Runtime
 ```
 
 * **Journal and effect ledger.** Intent before, result after, in SQLite (WAL, fsync on commit). Resume answers completed steps from the journal. An interrupted step is reconciled by effect class: reads and idempotent writes re-run (same key); irreversible calls are checked with the tool's status check, or escalated to a human if there is none. [More](docs/concepts/journal-and-effects.md)
