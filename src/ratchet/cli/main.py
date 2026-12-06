@@ -149,7 +149,20 @@ def doctor() -> None:
     t.add_row("workspace", str(ws.home.resolve()))
     t.add_row("cost cap", f"${s.max_cost_usd:.2f}")
     t.add_row("opentelemetry", "enabled" if s.otel_enabled else "disabled")
+    ollama_warning = None
+    if s.provider == "openai_compatible" or s.openai_compat_model:
+        from ratchet.models.ollama import check_ollama
+
+        oc = check_ollama(s.openai_compat_base_url, s.openai_compat_model)
+        if oc.reachable:
+            t.add_row("ollama", f"{oc.version} at {oc.root}")
+            t.add_row("ollama context length", f"{oc.context_length} ({oc.source})" if oc.context_length else "unknown")
+        else:
+            t.add_row("ollama", f"not reachable at {oc.root}")
+        ollama_warning = oc.warning
     console.print(t)
+    if ollama_warning:
+        console.print(f"[yellow]Warning:[/yellow] {ollama_warning}")
     from ratchet.evals.runner import EvalRunner
 
     d = domain_of("shopdesk")

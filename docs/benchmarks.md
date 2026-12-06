@@ -1,7 +1,7 @@
 # Benchmarks
 
-!!! warning "Scripted model, demonstrates mechanics only"
-    Every result on this page was produced with the deterministic **scripted model**, because no API keys were available. These results show that Ratchet's machinery works (no duplicate side effects, recovery after crashes, gating of harness changes). They are **not** a measurement of any real model. No real-model benchmark has been run; the commands to run one are at the end.
+!!! note "Measured with the deterministic scripted model"
+    Both benchmarks on this page measure **Ratchet itself**: the journal and effect ledger (chaos) and the gates of the improvement loop. They use the deterministic **scripted model** on purpose, so that every difference comes from the runtime and not from model variance. They do not measure how well any real model performs; real-model benchmarks with Claude and with local Ollama models are next, and the commands to run them yourself are in section 3.
 
 All numbers below are copied from files in `benchmarks/results/`, each of which records the exact command, git commit, versions and platform. Scripts and how to run them are described in `benchmarks/README.md` in the repository.
 
@@ -67,17 +67,24 @@ How to read this:
 * **pass^5 equals success here** because the scripted model is deterministic for these tasks, so it says nothing about real-model consistency.
 * Each run stopped when no further candidate passed the accept rule; remaining failures are cases the remediation hints do not cover.
 
-## 3. Model comparison
+## 3. Real-model benchmarks (coming soon)
 
-Not run: no API keys were configured. The dry run (`python benchmarks/model_comparison.py --dry-run`, results in `benchmarks/results/model_comparison_dry_run.md`) made no model calls and estimates, for ITDesk held-out (9 tasks, 3 attempts each, scripted token count of 5,682 per attempt times a safety margin of 3), about 460,000 tokens per provider: an estimated $0.083 for `claude-haiku-5-5`, $0.083 for `gpt-6-luna` and $0.341 for `gemini-3.5-flash-lite` at the 2026-12-05 list prices. These are planning numbers, not results.
+Real-model results with Claude models (Anthropic API) and local open models (Ollama) are next. The dry run (`python benchmarks/model_comparison.py --dry-run`, results in `benchmarks/results/model_comparison_dry_run.md`) made no model calls and estimates, for ITDesk held-out (9 tasks, 3 attempts each, scripted token count of 5,682 per attempt times a safety margin of 3), about 460,000 tokens per provider: an estimated $0.083 for `claude-haiku-5-5`, $0.083 for `gpt-6-luna` and $0.341 for `gemini-3.5-flash-lite` at the 2026-12-05 list prices. These are planning numbers for the comparison.
 
-To run it (needs at least one key in `.env`):
+To run it with your own key (at least one key in `.env`):
 
 ```bash
 uv sync --all-extras
 uv run python benchmarks/model_comparison.py --dry-run
 uv run python benchmarks/model_comparison.py --domain itdesk --split held_out --repeats 3 --max-cost 2
 uv run python benchmarks/improve_benchmark.py --proposer llm --provider anthropic --max-cost 3 --name improve_anthropic
+```
+
+With a local model in Ollama (free; set up `.env` as in [Local models with Ollama](guides/local-models-ollama.md)):
+
+```bash
+uv run python benchmarks/model_comparison.py --providers openai_compatible --domain itdesk --split held_out --repeats 3
+uv run python benchmarks/improve_benchmark.py --proposer llm --provider openai_compatible --name improve_ollama
 ```
 
 The total cap is split equally between configured providers; a provider that hits its share is reported as stopped, never silently dropped.

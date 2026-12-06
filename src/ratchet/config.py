@@ -17,6 +17,9 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ProviderName = Literal["scripted", "anthropic", "openai", "gemini", "openai_compatible"]
 
+PLACEHOLDER_API_KEYS = frozenset({"ollama", "not-needed"})
+"""Dummy keys for local servers that ignore them; not secrets, so not redacted."""
+
 
 class RatchetSettings(BaseSettings):
     """All runtime settings. Field docs are mirrored in ``.env.example``."""
@@ -82,6 +85,9 @@ class RatchetSettings(BaseSettings):
             self.langfuse_secret_key,
         ]
         values = [s.get_secret_value() for s in secrets if s is not None and s.get_secret_value()]
+        # Ollama ignores the key, and its docs use the placeholder "ollama". Treating that word as a
+        # secret would redact every mention of Ollama in traces and CLI output, so placeholders are skipped.
+        values = [v for v in values if v.strip().lower() not in PLACEHOLDER_API_KEYS]
         # Values in OTEL_EXPORTER_OTLP_HEADERS ("key=value,key2=value2") are usually credentials.
         for pair in os.environ.get("OTEL_EXPORTER_OTLP_HEADERS", "").split(","):
             _, sep, value = pair.partition("=")

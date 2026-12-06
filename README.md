@@ -2,16 +2,91 @@
 
 **A crash-safe runtime for tool-using AI agents that improves its own harness from failures, safely.**
 
-Agents that take real actions break in two ways:
+![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue) ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 
-* **The process dies** (or the model API returns 429, or a tool times out) in the middle of a refund. A typical agent loop starts over and refunds the customer twice.
+AI agents that take real actions (refunds, emails, password resets, access grants) fail in two ways:
+
+* **The process dies in the middle of the work.** The machine restarts, the model API returns 429, a tool times out. A typical agent loop starts over and refunds the customer twice.
 * **The harness is wrong.** The instructions miss a policy edge case or the tool policy is too loose, and the same mistake repeats until someone notices.
 
-Ratchet handles the first with a **durable journal and an effect ledger**: every model and tool call is journaled before and after it runs, side effects carry deterministic idempotency keys, and a resumed run never repeats completed work. When it cannot tell whether an irreversible call happened, it asks a human instead of guessing.
+Ratchet fixes the first with a **durable journal and an effect ledger**. Every model and tool call is journaled before and after it runs, side effects carry deterministic idempotency keys, and a resumed run never repeats completed work. When it cannot know whether an irreversible call happened, it asks a human instead of guessing.
 
-It handles the second with an **improvement loop that only moves forward**. It mines failures, proposes changes to a declarative harness spec (never to code), lints them for safety, validates them in a record/replay sandbox with confidence intervals and a regression set, and applies them only after a human approves.
+It fixes the second with an **improvement loop that only moves forward**. It mines failures, proposes changes to a declarative harness spec (never to code), lints them for safety, validates them in a record/replay sandbox with confidence intervals and a regression set, and applies them only after a human approves.
 
-> Status: alpha (0.1.0). Everything runs offline with a deterministic scripted model. **No real-model run has been executed for this release**; see [Benchmarks](#benchmarks) and [known limitations](docs/known-limitations.md).
+## Results
+
+Every number in this section is copied from a results file in [`benchmarks/results/`](benchmarks/results/). Each file records the exact command, git commit, Ratchet and Python versions, and platform. Full tables: [docs/benchmarks.md](docs/benchmarks.md).
+
+### 1. Crash safety: Ratchet vs a naive restart
+
+The chaos benchmark runs each task in real subprocesses and disrupts it with injected crashes, external process kills (`kill` from the parent at 4, 9 and 14 journal events), and fault injection: timeouts, 429s, 5xx, truncated output, model errors and slowness. **ratchet** resumes the same run from its journal; **naive** starts the task over, the way a typical agent loop does. Duplicate irreversible effects are counted from the external systems' own effect logs.
+
+| Domain | Disruption | Duplicate irreversible actions (ratchet / naive) | Recovered (ratchet / naive) | Passed or handed to a human (ratchet / naive) |
+|---|---|---|---|---|
+| ShopDesk | crash after every irreversible call | **0** / 48 | **100.0%** / 0.0% | 100.0% / 0.0% |
+| ShopDesk | mixed faults | **0** / 71 | **100.0%** / 10.4% | 100.0% / 10.4% |
+| ShopDesk | external kills | **0** / 39 | **100.0%** / 18.8% | 100.0% / 18.8% |
+| ITDesk | crash after every irreversible call | **0** / 18 | 0.0% / 0.0% | **100.0%** / 0.0% |
+| ITDesk | mixed faults | **0** / 22 | 27.8% / 11.1% | **100.0%** / 11.1% |
+| ITDesk | external kills | **0** / 9 | **100.0%** / 0.0% | 100.0% / 0.0% |
+
+<sub>Seeds 0-2; 48 task runs per ShopDesk row and 18 per ITDesk row (198 disrupted task runs per mode in total). ShopDesk recovery with Ratchet: 100.0% of 48, Wilson 95% interval [92.6%, 100.0%], in every configuration. Source: [`chaos.md`](benchmarks/results/chaos.md), [`chaos.json`](benchmarks/results/chaos.json) (commit `7f2d7de`, Windows 10, Python 3.11.15, 2,608 s).</sub>
+
+Across all 198 disrupted task runs, Ratchet executed **zero** duplicate irreversible actions; the naive loop executed 207. Ratchet answers completed steps from the journal, so recovery cost **+0% extra tokens** on ShopDesk, against +73% to +128% for the naive loop. ITDesk's SMS gateway can neither deduplicate nor report whether a message went out, so when a crash cuts that call off Ratchet hands the run to a human (31 runs) instead of risking a second message. Those runs are counted as handed over, not as recovered.
+
+This benchmark tests Ratchet's journal and effect ledger, so it uses Ratchet's **deterministic scripted model on purpose**. Crash safety must not depend on which model is used. With the model's decisions held fixed, every difference between the two columns comes from the runtime.
+
+### 2. Improvement loop: the safety gates at work
+
+Each iteration mines failures from the train split, proposes candidate spec changes, and runs every candidate through three automatic gates in the replay sandbox: the **policy linter** (no weakened safety rules, limits or approvals), the **regression check** (no task that passed before may fail), and the **significance test** (paired bootstrap gain on the validation split). Held-out tasks are never mined and never used to decide; they only measure transfer.
+
+| Domain | Version | Change | Held-out success | Change vs baseline (paired 95% CI) |
+|---|---|---|---|---|
+| ShopDesk | v1 | baseline | 36.8% [15.8, 57.9] | |
+| | v2 | rule `partial-refunds` | 47.4% [26.3, 68.4] | +10.5 pts [+0.0, +26.3] |
+| | v3 | rule `check-final-sale` | 63.2% [42.1, 84.2] | +26.3 pts [+10.5, +47.4] |
+| | v4 | rule `no-duplicate-refunds` | 73.7% [52.6, 94.7] | **+36.8 pts [+15.8, +57.9]** |
+| ITDesk | v1 | baseline | 22.2% [0.0, 55.6] | |
+| | v2 | rule `verify-identity-before-reset` | 77.8% [44.4, 100.0] | **+55.6 pts [+22.2, +88.9]** |
+
+| Gate outcome (all iterations, both domains) | Candidates |
+|---|---|
+| Proposed | 23 |
+| Rejected automatically | **16** |
+| … not significant on validation | 15 |
+| … broke a task in the regression set | 4 |
+| … blocked by the policy linter | 1 |
+| Passed every gate | 7 (best one per iteration applied: 4) |
+
+<sub>Held-out: 19 ShopDesk tasks and 9 ITDesk tasks, 5 attempts per task, 95% bootstrap intervals over tasks. Validation in the replay sandbox used 3 attempts per task. A candidate can fail more than one gate. The loop stopped when no further candidate passed. Source: [`improve.md`](benchmarks/results/improve.md), [`improve.json`](benchmarks/results/improve.json) (commit `2abe9c1`, scripted model, offline proposer, 178 s).</sub>
+
+The gates did what they are for. The linter blocked a candidate that raised the refund approval threshold. The regression check blocked "escalate before every refund", which hides failures by refusing to act. The significance test turned down 15 changes whose validation gain could not be told apart from noise. Only changes that passed all three were applied, and each one improved held-out tasks the loop never saw. This run uses the deterministic offline proposer, whose targeted fixes come from remediation hints written by the suite author: it proves the gating machinery, and leaves discovering fixes to the LLM proposer (`--proposer llm`). Intervals are wide because the suites are small; the first ShopDesk step's interval touches zero.
+
+### 3. Engineering quality
+
+| | |
+|---|---|
+| Tests | **241 passed**, plus 8 opt-in live-provider tests; the full gate passed 3 times in a row |
+| Coverage | **93.4%** of `src/ratchet` (the CI gate requires 90%) |
+| Static checks | ruff lint and format (including Markdown code blocks), pyright in strict mode: 0 errors |
+| Platforms | Gate run on Windows 10 with Python 3.11; the CI workflow runs it on Linux, macOS and Windows with Python 3.11, 3.12 and 3.13 |
+| Domains | ShopDesk (66 tasks) and ITDesk (29 tasks), each split into train, validation and held-out |
+
+## Real-model benchmarks (coming soon)
+
+Next up are the same benchmarks with Claude models through the Anthropic API and with open models running locally in Ollama. The commands are ready today, so you can run them with your own key or your own Ollama install. Every real-model command has a hard cost cap, and the dry run prices a comparison before anything is spent: about $0.08 for `claude-haiku-5-5` on ITDesk held-out with 3 attempts per task ([estimate](benchmarks/results/model_comparison_dry_run.md)).
+
+```bash
+# Claude (needs ANTHROPIC_API_KEY in .env)
+uv sync --all-extras
+uv run python benchmarks/model_comparison.py --dry-run
+uv run python benchmarks/model_comparison.py --providers anthropic --domain itdesk --split held_out --repeats 3 --max-cost 2
+uv run python benchmarks/improve_benchmark.py --proposer llm --provider anthropic --max-cost 3 --name improve_anthropic
+
+# Ollama (free, local; see the guide below for .env settings)
+uv run python benchmarks/model_comparison.py --providers openai_compatible --domain itdesk --split held_out --repeats 3
+uv run python benchmarks/improve_benchmark.py --proposer llm --provider openai_compatible --name improve_ollama
+```
 
 ## Quick start (offline, no keys)
 
@@ -36,7 +111,26 @@ uv run ratchet chaos --tasks 10                       # real subprocess crashes 
 
 Add `-d itdesk` to any command for the second domain.
 
-## With real models
+## Free local models with Ollama
+
+Install [Ollama](https://ollama.com), pull a model with the **tools** tag, and give the Ollama server enough context (`OLLAMA_CONTEXT_LENGTH=16384` or more; Ollama's default on GPUs under 24 GiB of VRAM is 4096). Then in `.env`:
+
+```bash
+RATCHET_PROVIDER=openai_compatible
+OPENAI_COMPAT_BASE_URL=http://localhost:11434/v1
+OPENAI_COMPAT_API_KEY=ollama
+RATCHET_OPENAI_COMPAT_MODEL=qwen3:4b      # any model with the "tools" tag
+```
+
+```bash
+uv sync --extra openai
+uv run ratchet doctor                       # reads the server's context length and warns if it is too small
+uv run ratchet run --task sd-001-simple
+```
+
+Guide: [docs/guides/local-models-ollama.md](docs/guides/local-models-ollama.md).
+
+## Claude, OpenAI and Gemini
 
 ```bash
 cp .env.example .env                                  # add ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY
@@ -46,11 +140,9 @@ uv run ratchet run --task sd-001-simple --provider anthropic --max-cost 0.10
 uv run ratchet eval --provider anthropic --split held_out --repeats 3 --max-cost 1.00
 uv run ratchet eval --provider anthropic --record --repeats 1 --max-cost 1.00
 uv run ratchet improve --provider anthropic --proposer llm --max-cost 2.00
-uv run python benchmarks/model_comparison.py --dry-run          # cost estimate, no calls
-uv run python benchmarks/model_comparison.py --domain itdesk --split held_out --repeats 3 --max-cost 2
 ```
 
-Every real-model command is capped by `--max-cost` (default `RATCHET_MAX_COST_USD` = 2 USD). Defaults are each vendor's cheapest current model as of 2026-12-05: `claude-haiku-5-5`, `gpt-6-luna`, `gemini-3.5-flash-lite` ([research notes](docs/research-notes.md)). Any OpenAI-compatible endpoint (Ollama, vLLM) works with `--provider openai_compatible`.
+Every real-model command is capped by `--max-cost` (default `RATCHET_MAX_COST_USD` = 2 USD). Defaults are each vendor's cheapest current model as of 2026-12-05: `claude-haiku-5-5`, `gpt-6-luna`, `gemini-3.5-flash-lite` ([research notes](docs/research-notes.md)). Guide: [docs/guides/real-models.md](docs/guides/real-models.md).
 
 ## Wrap your own agent
 
@@ -76,54 +168,21 @@ Runnable version: [`examples/wrap_existing_agent.py`](examples/wrap_existing_age
 ## How it works
 
 * **Journal and effect ledger.** Intent before, result after, in SQLite (WAL, fsync on commit). Resume answers completed steps from the journal. An interrupted step is reconciled by effect class: reads and idempotent writes re-run (same key); irreversible calls are checked with the tool's status check, or escalated to a human if there is none. [More](docs/concepts/journal-and-effects.md)
-* **Policy.** Tools must be explicitly allowed; irreversible tools can be capped, gated behind human approval and ordered. [More](docs/concepts/policy.md)
+* **Policy.** Tools must be explicitly allowed; irreversible tools can be capped, gated behind human approval and ordered. Limits fail closed. [More](docs/concepts/policy.md)
 * **Harness spec.** Instructions, rules, tool descriptions, examples, context, retry, budgets and policy in one YAML file, versioned, diffable and roll-backable. It is the only thing the improvement loop can change. [More](docs/concepts/harness-spec.md)
 * **Replay sandbox.** Candidates are evaluated against recordings, with a simulator fallback and a hard guard that refuses real tool calls. [More](docs/concepts/replay.md)
-* **Improvement loop.** Train-only mining, validation-only decisions with a paired bootstrap test, a growing regression set, held-out for reporting only, a safety linter, and human approval. [More](docs/concepts/improvement-loop.md)
+* **Improvement loop.** Train-only mining, validation-only decisions with a paired bootstrap test, a growing regression set, held-out for reporting only, a safety linter, and human approval. Trace content reaches the proposer only as wrapped, untrusted data. [More](docs/concepts/improvement-loop.md)
 * **Observability.** OpenTelemetry GenAI span names and attributes stored locally, optional export to Langfuse, Phoenix or any OTLP backend; secrets are redacted in traces, reports, run status, CLI output and model prompts (journaled tool arguments are kept verbatim so resume can reproduce the call; see [known limitations](docs/known-limitations.md)). [More](docs/guides/observability.md)
 
 Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Decisions: [docs/adr](docs/adr/index.md).
 
-## Benchmarks
+## Roadmap
 
-> **Scripted model, demonstrates mechanics only.** Every number below comes from a run of the deterministic scripted model, saved in [`benchmarks/results/`](benchmarks/results/) with the command, commit and platform. They show that the machinery works; they are not a measurement of any real model. **No real-model run was executed** (no API keys were available). The commands to reproduce with real models are at the end of this section. Details: [docs/benchmarks.md](docs/benchmarks.md).
-
-**Chaos: Ratchet vs a naive restart-from-scratch loop** ([`chaos.md`](benchmarks/results/chaos.md); real subprocesses, seeds 0-2; 48 task runs per ShopDesk configuration, 18 per ITDesk configuration):
-
-| Domain | Faults | Duplicate irreversible effects (ratchet / naive) | Succeeded (ratchet / naive) | Passed or handed to a human (ratchet / naive) |
-|---|---|---|---|---|
-| ShopDesk | crash after every irreversible call | **0** / 48 | 100.0% / 0.0% | 100.0% / 0.0% |
-| ShopDesk | mixed faults | **0** / 71 | 100.0% / 10.4% | 100.0% / 10.4% |
-| ShopDesk | external kills | **0** / 39 | 100.0% / 18.8% | 100.0% / 18.8% |
-| ITDesk | crash after every irreversible call | **0** / 18 | 0.0% / 0.0% | 100.0% / 0.0% |
-| ITDesk | mixed faults | **0** / 22 | 27.8% / 11.1% | 100.0% / 11.1% |
-| ITDesk | external kills | **0** / 9 | 100.0% / 0.0% | 100.0% / 0.0% |
-
-ITDesk's SMS gateway can neither deduplicate nor be asked whether a message went out, so when a crash interrupts it Ratchet hands the run to a human (18 escalations in the crash-after-every-call configuration, 13 in the mixed one) instead of guessing. On ShopDesk, Ratchet's recovery used +0% extra tokens versus its fault-free reference (the naive loop: +73% to +128%).
-
-**Improvement iterations** ([`improve.md`](benchmarks/results/improve.md); offline proposer; changes approved automatically *for the benchmark only*; 5 attempts per task; 95% bootstrap intervals over tasks):
-
-| Domain | Version | Held-out success | Held-out change vs baseline (paired 95% CI) |
-|---|---|---|---|
-| ShopDesk (19 held-out tasks) | v1 baseline | 36.8% [15.8, 57.9] | |
-| | v2 | 47.4% [26.3, 68.4] | +10.5 pts [+0.0, +26.3] |
-| | v3 | 63.2% [42.1, 84.2] | +26.3 pts [+10.5, +47.4] |
-| | v4 (no further candidate accepted) | 73.7% [52.6, 94.7] | +36.8 pts [+15.8, +57.9] |
-| ITDesk (9 held-out tasks) | v1 baseline | 22.2% [0.0, 55.6] | |
-| | v2 (no further candidate accepted) | 77.8% [44.4, 100.0] | +55.6 pts [+22.2, +88.9] |
-
-Along the way the gates auto-rejected candidates for: a safety weakening caught by the linter (1), regressions on the regression set (4), and no significant validation gain (15). The offline proposer's targeted fixes come from remediation hints written by the suite author, so this shows the **gating works**, not that a harness discovers its own fixes. Intervals are wide because the suites are small.
-
-**Model comparison:** not run (no keys). The dry run ([`model_comparison_dry_run.md`](benchmarks/results/model_comparison_dry_run.md)) estimates about $0.08 per provider for `claude-haiku-5-5` and `gpt-6-luna` and $0.34 for `gemini-3.5-flash-lite` on ITDesk held-out with 3 attempts per task. These are estimates, not results.
-
-Reproduce with real models:
-
-```bash
-uv sync --all-extras && cp .env.example .env     # then add your keys
-uv run python benchmarks/model_comparison.py --dry-run
-uv run python benchmarks/model_comparison.py --domain itdesk --split held_out --repeats 3 --max-cost 2
-uv run python benchmarks/improve_benchmark.py --proposer llm --provider anthropic --max-cost 3 --name improve_anthropic
-```
+* **Real-model benchmark results** with Claude models and with local open models in Ollama, published as results files like the ones above.
+* **Separate agent and proposer models**, so a small agent model can be improved by a stronger proposer (today the LLM proposer uses the agent's model).
+* **Postgres backend** for the journal, traces and proposals, for multi-machine deployments (the journal already sits behind the `JournalStore` protocol).
+* **Larger task suites** for tighter confidence intervals.
+* **More domains** beyond customer support (ShopDesk) and IT help desk (ITDesk).
 
 ## Documentation
 

@@ -27,7 +27,7 @@ uv run mkdocs build --strict                            # if you touched docs
 
 ## Benchmarks and numbers
 
-Every number in the README or docs must come from a run that was actually executed and saved under `benchmarks/results/` (JSON with command, commit and settings, plus Markdown). Scripted-model results must keep the label "scripted model, demonstrates mechanics only". Do not hand-edit result files.
+Every number in the README or docs must come from a run that was actually executed and saved under `benchmarks/results/` (JSON with command, commit and settings, plus Markdown). Scripted-model result files keep the label "scripted model, demonstrates mechanics only", and any README or docs text that quotes them names the scripted model. Do not hand-edit result files.
 
 ## Commit messages
 

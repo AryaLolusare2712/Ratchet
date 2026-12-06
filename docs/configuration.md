@@ -15,7 +15,7 @@ Settings come from environment variables and an optional `.env` file (`--env-fil
 | `ANTHROPIC_API_KEY`, `RATCHET_ANTHROPIC_MODEL` | `claude-haiku-5-5` | Anthropic. |
 | `OPENAI_API_KEY`, `RATCHET_OPENAI_MODEL` | `gpt-6-luna` | OpenAI. |
 | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `RATCHET_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Google Gemini. |
-| `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_API_KEY`, `RATCHET_OPENAI_COMPAT_MODEL` | `http://localhost:11434/v1` | Any OpenAI-compatible endpoint. |
+| `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_API_KEY`, `RATCHET_OPENAI_COMPAT_MODEL` | `http://localhost:11434/v1` | Any OpenAI-compatible endpoint; the default is a local Ollama server ([guide](guides/local-models-ollama.md)). The key may be empty; Ollama's placeholder `ollama` is not treated as a secret. |
 | `RATCHET_OTEL_ENABLED` | `false` | Mirror spans to OpenTelemetry. |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` | | Langfuse OTLP export. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | | Standard OTel exporter settings. |

@@ -51,6 +51,7 @@ nav:
   - Guides:
       - Wrap an existing agent: guides/wrap-existing-agent.md
       - Real models: guides/real-models.md
+      - Local models with Ollama: guides/local-models-ollama.md
       - Task suites: guides/task-suite.md
       - New domain: guides/new-domain.md
       - Observability: guides/observability.md

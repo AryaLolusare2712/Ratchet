@@ -9,6 +9,8 @@
 | `gemini` | `ratchet-agents[gemini]` | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | `gemini-3.5-flash-lite` | `google-genai` `models.generate_content`, automatic function calling off |
 | `openai_compatible` | `ratchet-agents[openai]` | `OPENAI_COMPAT_API_KEY` (optional) | set `RATCHET_OPENAI_COMPAT_MODEL` | Chat Completions at `OPENAI_COMPAT_BASE_URL` (Ollama, vLLM, LM Studio...) |
 
+For free local models, see [Local models with Ollama](local-models-ollama.md).
+
 Defaults are the cheapest current model of each vendor as of 2026-12-05 (see [research notes](../research-notes.md)). Override with `RATCHET_<VENDOR>_MODEL`, `RATCHET_MODEL` or `--model`.
 
 ## Cost control
@@ -44,4 +46,4 @@ uv run python benchmarks/model_comparison.py --domain itdesk --split held_out --
 RATCHET_LIVE_TESTS=1 uv run pytest tests/live -m live
 ```
 
-These tests were **not** run while building this release (no keys were available); see [known limitations](../known-limitations.md).
+They run with your own keys; the release gate runs the rest of the suite. See [known limitations](../known-limitations.md).

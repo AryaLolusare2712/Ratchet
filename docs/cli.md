@@ -7,7 +7,7 @@ Most commands take `-d/--domain` (`shopdesk`, `itdesk` or `module:attribute`; en
 | Command | What it does |
 |---|---|
 | `ratchet init [-d DOMAIN]` | Create the workspace and version 1 of the domain's harness spec. |
-| `ratchet doctor` | Check Python, extras, settings (keys shown as set/unset, never printed), workspace, and run one offline task. |
+| `ratchet doctor` | Check Python, extras, settings (keys shown as set/unset, never printed), workspace, and run one offline task. With the `openai_compatible` provider it also reads the Ollama server's version and context length and warns below 8,192 tokens. |
 | `ratchet run [TEXT] [--task ID] [--env-from ID] [--spec-version N]` | Run one task on the journaled runtime. The environment is kept under the workspace so the run can be resumed. |
 | `ratchet resume RUN_ID` | Continue a run after a crash, an approval decision, a model outage or a resolved unknown effect. |
 | `ratchet runs` | List recent runs. |

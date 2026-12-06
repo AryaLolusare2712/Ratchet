@@ -20,7 +20,7 @@ Usage::
 
     uv run python benchmarks/improve_benchmark.py
     uv run python benchmarks/improve_benchmark.py --domains itdesk --iterations 2 --eval-repeats 3
-    uv run python benchmarks/improve_benchmark.py --proposer llm --provider anthropic --max-cost 3   # real model (not run here)
+    uv run python benchmarks/improve_benchmark.py --proposer llm --provider anthropic --max-cost 3   # real model, your own key
 """
 
 from __future__ import annotations

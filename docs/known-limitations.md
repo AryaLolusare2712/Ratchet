@@ -1,12 +1,13 @@
 # Known limitations
 
-Honest list of what Ratchet does not do, does not do well, or has not been verified to do. Updated 2026-12-05 for version 0.1.0.
+Honest list of what Ratchet does not do, does not do well, or has not been verified to do. Updated 2026-12-06 for version 0.1.0.
 
 ## Not verified against real services
 
-* **No real-model run has been executed.** No API keys were available while building this release. Every number in the README and in `benchmarks/results/` comes from the **scripted model** and demonstrates mechanics only. The exact commands to reproduce with real models are in [benchmarks](benchmarks.md) and the README.
-* **Provider code is tested with mocked SDK clients only.** The Anthropic (Messages API), OpenAI (Responses API), Gemini (`generate_content`) and OpenAI-compatible (Chat Completions) adapters are unit-tested against fake clients that mimic the SDK response shapes. `tests/live/` exercises them for real but is skipped without keys (8 tests).
+* **Published results use the scripted model.** Every number in the README and in `benchmarks/results/` comes from the deterministic scripted model: it measures Ratchet's crash safety and gating, not real model performance. Real-model benchmarks (Claude, Ollama) are next on the roadmap; the commands to run them are in [benchmarks](benchmarks.md) and the README.
+* **Provider code is tested with mocked SDK clients only.** The Anthropic (Messages API), OpenAI (Responses API), Gemini (`generate_content`) and OpenAI-compatible (Chat Completions) adapters are unit-tested against fake clients that mimic the SDK response shapes. `tests/live/` exercises them for real when you provide keys (8 tests, opt-in).
 * **Gemini call path.** The current Gemini function-calling docs page shows the newer Interactions API; Ratchet uses `models.generate_content` from `google-genai`. If the live API rejects that path, the adapter needs updating ([research notes](research-notes.md)).
+* **Ollama context check.** `ratchet doctor` can read the context length only of a loaded model (`/api/ps`) or from `OLLAMA_CONTEXT_LENGTH` in your shell; if neither is available it warns that the size is unknown.
 * **OpenTelemetry export** is tested with an in-memory exporter, not against a live Langfuse or Phoenix instance.
 
 ## Safety boundaries
@@ -40,6 +41,6 @@ Honest list of what Ratchet does not do, does not do well, or has not been verif
 
 * **Coverage of `ratchet.chaos.worker` is only partly measured (48% in the gate run).** Most of it runs in subprocesses started by chaos tests, outside the coverage tracer. It is exercised by the slow chaos tests and the chaos benchmark, but those executions are not counted.
 * **The Dockerfile has not been built or run.** The Docker engine was not running on the build machine. The image build is untested.
-* **The CI workflow has not run.** The repository has no remote, so `.github/workflows/ci.yml` has never executed on GitHub. Its steps mirror commands that were run locally (ruff, pyright, pytest with coverage, mkdocs build, fresh-install script).
+* **CI runs for the first time on the first push.** `.github/workflows/ci.yml` mirrors the gate that was run locally on Windows 10 (ruff, pyright, pytest with coverage, mkdocs build, fresh-install script); Linux and macOS are first exercised there.
 * **Synchronous runtime.** Parallel tool calls within one model step run sequentially ([ADR 0007](adr/0007-synchronous-runtime.md)).
 * **No tests are marked expected-to-fail or skipped**, apart from the opt-in live tests and import-guarded tests for optional extras (all extras are installed in the dev environment, so those run).
