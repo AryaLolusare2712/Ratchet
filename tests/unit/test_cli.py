@@ -173,6 +173,12 @@ def test_input_errors_are_reported(home: Path) -> None:
     assert cli(home, "resume", "run_nope", ok=False).exit_code != 0
 
 
+def test_improve_exposes_proposer_overrides(home: Path) -> None:
+    out = cli(home, "improve", "--help").output
+    assert "--proposer-provider" in out
+    assert "--proposer-model" in out
+
+
 def test_main_prints_readable_errors_and_redacts(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], home: Path) -> None:
     monkeypatch.setattr(sys, "argv", ["ratchet", "--home", str(home), "resume", "run_does_not_exist"])
     with pytest.raises(SystemExit) as exc:

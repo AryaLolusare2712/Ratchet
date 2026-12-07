@@ -36,14 +36,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _common import SCRIPTED_LABEL, metadata, pct, save, table
 
-from ratchet.config import load_settings
+from ratchet.config import RatchetSettings, load_settings
 from ratchet.domain import load_domain
 from ratchet.evals.metrics import paired_difference
 from ratchet.evals.runner import EvalReport
 from ratchet.improve.loop import ImproveConfig, approve_proposal, run_improvement, tool_effects
 from ratchet.improve.proposer import LLMProposer, OfflineProposer, Proposer
 from ratchet.improve.validate import AcceptanceConfig
-from ratchet.models.budget import BudgetedModel
+from ratchet.models.budget import BudgetedModel, CostBudget
 from ratchet.models.scripted import ScriptedModel
 from ratchet.workspace import Workspace
 
@@ -95,20 +95,36 @@ def reason_counts(proposals: list[Any]) -> dict[str, int]:
     return counts
 
 
+def proposer_settings(args: argparse.Namespace, settings: RatchetSettings) -> tuple[str, str]:
+    """Resolve the proposer provider/model, including inherited defaults."""
+    provider = args.proposer_provider or settings.proposer_provider or args.provider
+    model = args.proposer_model or settings.proposer_model
+    if model is None and provider == args.provider:
+        model = settings.model
+    resolved = settings.model_copy(update={"provider": provider, "model": model})
+    return provider, resolved.resolved_model()
+
+
 def run_domain(domain_ref: str, args: argparse.Namespace, home: Path) -> dict[str, Any]:
     domain = load_domain(domain_ref)
     settings = load_settings().model_copy(update={"provider": args.provider})
     ws = Workspace(home / domain_ref, settings).ensure()
     try:
+        cost_budget = CostBudget(args.max_cost)
         if args.provider == "scripted":
             script = domain.scripted_policy()
             assert script is not None
             model: Any = ScriptedModel(script)
         else:
-            model = BudgetedModel(ws.model(domain), args.max_cost)
-        proposer: Proposer = (
-            OfflineProposer(tool_effects(domain)) if args.proposer == "offline" else LLMProposer(model, redactor=ws.redactor)
-        )
+            model = BudgetedModel(ws.model(domain), budget=cost_budget)
+        if args.proposer == "offline":
+            proposer: Proposer = OfflineProposer(tool_effects(domain))
+        else:
+            proposer_provider, proposer_model = proposer_settings(args, ws.settings)
+            proposer_llm = ws.model(domain, provider=proposer_provider, model=proposer_model)
+            if proposer_llm.name == "scripted":
+                raise ValueError("--proposer llm needs a real --proposer-provider or --provider")
+            proposer = LLMProposer(BudgetedModel(proposer_llm, budget=cost_budget), redactor=ws.redactor)
         spec = ws.spec_for(domain)
         runner = ws.eval_runner(domain, model)
         runner.run(spec, repeats=1, record=True)
@@ -169,7 +185,8 @@ def markdown(meta: dict[str, Any], args: argparse.Namespace, results: list[dict[
         "",
         f"Command: `{meta['command']}`  ",
         f"Commit: `{meta['git_commit']}`, Ratchet {meta['ratchet_version']}, Python {meta['python']}, {meta['platform']}  ",
-        f"Started: {meta['started_at']}. Proposer: {args.proposer}. Candidates validated in the replay sandbox with "
+        f"Started: {meta['started_at']}. Proposer: {args.proposer} ({meta['proposer_provider']}, "
+        f"{meta['proposer_model']}). Candidates validated in the replay sandbox with "
         f"{args.validate_repeats} attempts per task; every version below evaluated live with {args.eval_repeats} attempts "
         f"per task (seed {EVAL_SEED}).",
         "",
@@ -267,12 +284,16 @@ def main() -> None:
     parser.add_argument("--validate-repeats", type=int, default=3)
     parser.add_argument("--proposer", choices=["offline", "llm"], default="offline")
     parser.add_argument("--provider", default="scripted", help="scripted (default) or a real provider (needs its API key).")
+    parser.add_argument("--proposer-provider", default=None, help="LLM proposer provider (defaults to --provider).")
+    parser.add_argument("--proposer-model", default=None, help="LLM proposer model (defaults to its provider default).")
     parser.add_argument("--max-cost", type=float, default=3.0, help="USD cap per domain for real providers.")
     parser.add_argument("--name", default="improve")
     args = parser.parse_args()
-    if args.proposer == "llm" and args.provider == "scripted":
-        parser.error("--proposer llm needs a real --provider")
     meta = metadata(sys.argv, args.provider)
+    settings = load_settings().model_copy(update={"provider": args.provider})
+    meta["proposer_provider"], meta["proposer_model"] = proposer_settings(args, settings)
+    if args.proposer == "llm" and meta["proposer_provider"] == "scripted":
+        parser.error("--proposer llm needs a real --proposer-provider or --provider")
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="ratchet-improve-bench-") as tmp:
         results = [run_domain(d, args, Path(tmp)) for d in args.domains.split(",")]
