@@ -260,6 +260,18 @@ def test_provider_model_override_is_used_with_explicit_provider() -> None:
     assert model.model == "proposer-model"
 
 
+def test_proposer_override_inherits_only_the_agent_model() -> None:
+    from ratchet.improve.model_selection import proposer_override
+
+    settings = RatchetSettings.model_validate({"RATCHET_MODEL": "environment-model"})
+    assert proposer_override(settings, "anthropic", "actual-agent-model", None, None) is None
+    assert proposer_override(settings, "anthropic", "actual-agent-model", "anthropic", None) == (
+        "anthropic",
+        "actual-agent-model",
+    )
+    assert proposer_override(settings, "anthropic", "actual-agent-model", "openai", None) == ("openai", None)
+
+
 def test_factory(monkeypatch: pytest.MonkeyPatch) -> None:
     def script(r: ModelRequest) -> ModelResponse:
         return ModelResponse(text="hi")

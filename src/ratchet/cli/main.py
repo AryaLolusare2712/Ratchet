@@ -638,6 +638,7 @@ def improve(
     ```
     """
     from ratchet.improve.loop import ImproveConfig, run_improvement, tool_effects
+    from ratchet.improve.model_selection import proposer_override
     from ratchet.improve.proposer import LLMProposer, OfflineProposer, Proposer
     from ratchet.improve.validate import AcceptanceConfig
 
@@ -651,11 +652,8 @@ def improve(
         prop = OfflineProposer(tool_effects(d))
     elif proposer == "llm":
         agent_provider = provider_of(provider) or ws.settings.provider
-        resolved_proposer_provider = provider_of(proposer_provider) or ws.settings.proposer_provider or agent_provider
-        resolved_proposer_model = proposer_model or ws.settings.proposer_model
-        if resolved_proposer_model is None and resolved_proposer_provider == agent_provider:
-            resolved_proposer_model = model or ws.settings.model
-        proposer_llm = make_model(ws, d, resolved_proposer_provider, resolved_proposer_model, max_cost, budget=cost_budget)
+        override = proposer_override(ws.settings, agent_provider, m.model, provider_of(proposer_provider), proposer_model)
+        proposer_llm = make_model(ws, d, override[0], override[1], max_cost, budget=cost_budget) if override is not None else m
         if proposer_llm.name == "scripted":
             raise ConfigError(
                 "The llm proposer needs a real model.", hint="Pass --provider anthropic (or openai, gemini) and set its API key."
